@@ -10,6 +10,7 @@ Nothing in the node touches the simulator: it reads the camera topics only, so t
 | `/external_cam/image_raw` | subscribed | `sensor_msgs/Image` | rgb8 frame, 10 Hz |
 | `/external_cam/camera_info` | subscribed | `sensor_msgs/CameraInfo` | `K` of the camera |
 | `/object_position` | published, per frame | `geometry_msgs/PoseStamped` | cube center, frame `world`, stamp of the image (the old stamp while held), `z` = cube plane height |
+| `/perception/annotated_image` | published, per frame | `sensor_msgs/Image` | camera image with the tags, the cube, the box and the camera pose status drawn on it, shown in RViz (`Perception overlay`) |
 | `/drop_box_position` | published, per frame | `geometry_msgs/PoseStamped` | drop box base, frame `world`, stamp of the image (the old stamp while held), `z = 0` |
 
 A target that is not seen is held, then dropped, see "Hold, then lost". The orientation is the identity, only the
@@ -20,6 +21,7 @@ position is measured. `so101_description` already moves the drop box marker of R
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `camera_pose_file` | empty | JSON file of `calibrate_camera`. Empty reads the TF `world` to `external_cam_optical_frame` |
+| `camera_pose_from_tags` | false (launch: true) | Camera pose from the reference ArUco tag 0, see `docs/perception-tags.md`. A `camera_pose_file` wins |
 | `cube_height` | 0.025 | Plane height used to project the cube pixel, see `docs/perception-projection.md` |
 | `box_height` | 0.025 | Plane height used to project the drop box pixel |
 | `hold_frames` | 5 | Frames a target missing from the image is still published, with its last position |
@@ -39,7 +41,7 @@ arguments work with `ros2 launch so101_bringup so101.launch.py use_sim:=false po
 1. `ObjectPublisher` converts each image to rgb8 pixels (`image_message.py`) and takes `K` from `camera_info`.
 2. `pipeline.locate` runs `detector.detect` (normalized HSV, `docs/perception-detection.md`), then `projection.project_to_plane` on each pixel.
 3. The drop box point is moved to `z = 0`: the plane height only serves to project its blob, its base is on the table.
-4. The camera pose comes from `camera_pose_source.py`: the file when given, else the TF buffer.
+4. The camera pose comes from `camera_pose_source.py`: the file when given, else the reference tag (`camera_pose_from_tags`), else the TF buffer.
 5. One `HoldPolicy` per target (`hold_policy.py`) decides what to publish, see below.
 
 ## Hold, then lost

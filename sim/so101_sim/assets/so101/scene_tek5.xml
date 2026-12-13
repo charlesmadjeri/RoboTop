@@ -29,6 +29,15 @@
         <!-- Hue and saturation of the printed PLA as seen by the real camera (OpenCV HSV ~168, 185) -->
         <material name="red" rgba="0.80 0.05 0.22 1" specular="0.3" shininess="0.3" />
         <material name="box_mat" rgba="0.35 0.20 0.12 1" />
+        <!-- ArUco plates lying on the table, ids and sizes of so101_perception/markers.py -->
+        <texture type="2d" name="tag_0" file="markers/tag_0.png" />
+        <material name="tag_0" texture="tag_0" />
+        <texture type="2d" name="tag_1" file="markers/tag_1.png" />
+        <material name="tag_1" texture="tag_1" />
+        <texture type="2d" name="tag_2" file="markers/tag_2.png" />
+        <material name="tag_2" texture="tag_2" />
+        <texture type="2d" name="tag_3" file="markers/tag_3.png" />
+        <material name="tag_3" texture="tag_3" />
         <mesh name="pickup_object" file="hollow_cube_rhombus_50mm.stl" scale="0.001 0.001 0.001" />
         <mesh name="pickup_object_collision" file="pickup_object_collision_octant.stl"
             scale="0.001 0.001 0.001" />
@@ -53,6 +62,25 @@
             <geom class="pickup_collision" quat="0 0.70711 0.70711 0" />
             <geom class="pickup_collision" quat="0 0 1 0" />
             <geom class="pickup_collision" quat="0 0.70711 -0.70711 0" />
+        </body>
+
+        <!-- Table tags: tag_0 is the fixed reference (pose in so101_perception/tag_layout.py),
+             tag_1 to tag_3 are moved at random by SO101Sim.connect() -->
+        <body name="tag_0" pos="0.28 0.20 0">
+            <geom type="box" size="0.0531 0.0531 0.0004" pos="0 0 0.0004" material="tag_0" group="2"
+                contype="0" conaffinity="0" />
+        </body>
+        <body name="tag_1" pos="0.15 -0.10 0">
+            <geom type="box" size="0.0531 0.0531 0.0004" pos="0 0 0.0004" material="tag_1" group="2"
+                contype="0" conaffinity="0" />
+        </body>
+        <body name="tag_2" pos="0.35 -0.05 0">
+            <geom type="box" size="0.0531 0.0531 0.0004" pos="0 0 0.0004" material="tag_2" group="2"
+                contype="0" conaffinity="0" />
+        </body>
+        <body name="tag_3" pos="0.10 0.05 0">
+            <geom type="box" size="0.0531 0.0531 0.0004" pos="0 0 0.0004" material="tag_3" group="2"
+                contype="0" conaffinity="0" />
         </body>
 
         <!-- Drop box -->

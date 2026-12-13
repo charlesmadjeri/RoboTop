@@ -6,6 +6,7 @@ from rclpy.time import Time
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from so101_perception.pose_file import load_pose
+from so101_perception.tag_camera_pose import TagCameraPose
 
 ROBOT_FRAME = "world"
 CAMERA_FRAME = "external_cam_optical_frame"
@@ -37,10 +38,12 @@ class TfCameraPose:
         return matrix_from_transform(stamped.transform)
 
 
-def make_camera_pose_source(node, pose_file: str) -> Callable[[], np.ndarray | None]:
+def make_camera_pose_source(node, pose_file: str, from_tags: bool = False) -> Callable[[], np.ndarray | None]:
     if pose_file:
         pose = load_pose(pose_file)
         return lambda: pose
+    if from_tags:
+        return TagCameraPose()
     buffer = Buffer()
     TransformListener(buffer, node)
     return TfCameraPose(buffer)
