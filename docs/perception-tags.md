@@ -15,7 +15,7 @@ black square (`markers.TAG_SIDE_M`), and lies flat on the table.
 
 1. `solvePnP` (`SOLVEPNP_IPPE_SQUARE`) on the 4 corners of tag 0 and its size gives the camera pose in the tag frame.
 2. `tag_layout.reference_in_robot()` places that tag in the robot frame: `robot_from_camera = robot_from_tag * inverse(camera_from_tag)`.
-3. The pose is smoothed (`tag_camera_pose.py`, weight 0.3 per frame) and kept while the tag is hidden.
+3. The pose is smoothed (`tag_camera_pose.py`, weight 0.3 per frame) and kept while the tag is hidden. A tag missing from a frame stays in the overlay at its last place for 30 frames (the tags do not move), so the drawing does not flicker.
 4. For each table tag seen, its 4 corners are projected on the table with that pose. The mean error of the 4 sides
    against 80 mm is the side error, shown in the overlay. It grows when the pose or the scale is wrong.
 

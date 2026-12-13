@@ -156,18 +156,19 @@ Visualization Manager:
   Value: true
   Views:
     Current:
-      Class: rviz_default_plugins/FPS
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.84
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.01
-      Pitch: -0.7118
-      Position:
-        X: 0.45
-        Y: 0.45
-        Z: 0.55
+      Pitch: 0.716
       Target Frame: <Fixed Frame>
-      Value: FPS (rviz)
-      Yaw: 3.927
+      Value: Orbit (rviz)
+      Yaw: 0.785
     Saved: ~
 
 Window Geometry:
