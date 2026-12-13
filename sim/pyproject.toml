@@ -13,4 +13,4 @@ dependencies = ["mujoco>=3.0", "numpy"]
 include = ["so101_sim*"]
 
 [tool.setuptools.package-data]
-so101_sim = ["assets/so101/*", "assets/so101/assets/*", "assets/so101/markers/*"]
+so101_sim = ["assets/so101/*", "assets/so101/assets/*"]

@@ -6,12 +6,12 @@ from cube_scene import HEIGHT, K, PLACES, ROBOT_FROM_CAMERA, WIDTH, pose_error, 
 
 from so101_perception.camera_pose import intrinsics_from_horizontal_fov, solve_camera_pose
 from so101_perception.pose_file import load_pose, save_pose
-from so101_perception.projection import CUBE_MARKER_HEIGHT
+from so101_perception.projection import CUBE_CENTER_HEIGHT
 
 
 def test_exact_cube_pixels_give_back_the_camera_pose():
     pixels = project_places(ROBOT_FROM_CAMERA, PLACES)
-    found, error = solve_camera_pose(pixels, np.array(PLACES), CUBE_MARKER_HEIGHT, K)
+    found, error = solve_camera_pose(pixels, np.array(PLACES), CUBE_CENTER_HEIGHT, K)
     translation, angle = pose_error(found, ROBOT_FROM_CAMERA)
     assert translation < 1e-6 and angle < 1e-4
     assert error < 1e-6
@@ -20,14 +20,14 @@ def test_exact_cube_pixels_give_back_the_camera_pose():
 def test_four_places_are_enough():
     four = [PLACES[0], PLACES[1], PLACES[4], PLACES[5]]
     pixels = project_places(ROBOT_FROM_CAMERA, four)
-    found, _ = solve_camera_pose(pixels, np.array(four), CUBE_MARKER_HEIGHT, K)
+    found, _ = solve_camera_pose(pixels, np.array(four), CUBE_CENTER_HEIGHT, K)
     assert pose_error(found, ROBOT_FROM_CAMERA)[0] < 1e-6
 
 
 def test_noisy_pixels_move_the_pose_by_millimeters_and_raise_the_reprojection_error():
     pixels = project_places(ROBOT_FROM_CAMERA, PLACES)
     noisy = pixels + np.random.default_rng(1).normal(0, 0.5, pixels.shape)
-    found, error = solve_camera_pose(noisy, np.array(PLACES), CUBE_MARKER_HEIGHT, K)
+    found, error = solve_camera_pose(noisy, np.array(PLACES), CUBE_CENTER_HEIGHT, K)
     translation, angle = pose_error(found, ROBOT_FROM_CAMERA)
     assert 0 < error < 1.5
     assert translation < 0.01 and angle < 1.0
@@ -43,19 +43,19 @@ def test_cube_height_shifts_the_plane_the_places_lie_on():
 
 def test_fewer_than_four_places_are_refused():
     with pytest.raises(ValueError, match="at least 4 cube places"):
-        solve_camera_pose(project_places(ROBOT_FROM_CAMERA, PLACES[:3]), np.array(PLACES[:3]), CUBE_MARKER_HEIGHT, K)
+        solve_camera_pose(project_places(ROBOT_FROM_CAMERA, PLACES[:3]), np.array(PLACES[:3]), CUBE_CENTER_HEIGHT, K)
 
 
 def test_places_on_a_line_are_refused():
     line = [(0.1 + 0.05 * step, 0.2) for step in range(5)]
     with pytest.raises(ValueError, match="lie on a line"):
-        solve_camera_pose(project_places(ROBOT_FROM_CAMERA, line), np.array(line), CUBE_MARKER_HEIGHT, K)
+        solve_camera_pose(project_places(ROBOT_FROM_CAMERA, line), np.array(line), CUBE_CENTER_HEIGHT, K)
 
 
 def test_places_with_swapped_axes_are_refused_when_the_camera_comes_out_below_the_table():
     swapped = np.array(PLACES)[:, ::-1]
     with pytest.raises(ValueError, match="below the cube plane"):
-        solve_camera_pose(project_places(ROBOT_FROM_CAMERA, PLACES), swapped, CUBE_MARKER_HEIGHT, K)
+        solve_camera_pose(project_places(ROBOT_FROM_CAMERA, PLACES), swapped, CUBE_CENTER_HEIGHT, K)
 
 
 def test_field_of_view_sets_the_focal_length_and_centers_the_principal_point():

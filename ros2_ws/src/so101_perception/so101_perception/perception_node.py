@@ -7,15 +7,15 @@ from sensor_msgs.msg import CameraInfo, Image
 from so101_perception.camera_pose_source import make_camera_pose_source
 from so101_perception.hold_policy import DEFAULT_HOLD_FRAMES
 from so101_perception.object_publisher import ObjectPublisher
-from so101_perception.projection import CUBE_MARKER_HEIGHT, DROP_BOX_MARKER_HEIGHT
+from so101_perception.projection import CUBE_CENTER_HEIGHT, DROP_BOX_BLOB_HEIGHT
 
 
 class PerceptionNode(rclpy.node.Node):
     def __init__(self):
         super().__init__("perception_node")
         pose_file: str = self.declare_parameter("camera_pose_file", "").value
-        cube_height: float = self.declare_parameter("cube_height", CUBE_MARKER_HEIGHT).value
-        box_height: float = self.declare_parameter("box_height", DROP_BOX_MARKER_HEIGHT).value
+        cube_height: float = self.declare_parameter("cube_height", CUBE_CENTER_HEIGHT).value
+        box_height: float = self.declare_parameter("box_height", DROP_BOX_BLOB_HEIGHT).value
         hold_frames: int = self.declare_parameter("hold_frames", DEFAULT_HOLD_FRAMES).value
         publisher = ObjectPublisher(
             self, make_camera_pose_source(self, pose_file), cube_height, box_height, hold_frames

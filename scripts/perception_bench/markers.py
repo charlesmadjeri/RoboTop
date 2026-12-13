@@ -21,13 +21,6 @@ def marker_image(marker_id: int) -> np.ndarray:
     return cv2.copyMakeBorder(marker, MARGIN, MARGIN, MARGIN, MARGIN, cv2.BORDER_CONSTANT, value=255)
 
 
-def remove_sim_markers(spec: mujoco.MjSpec) -> None:
-    for name, _, _, _, _ in PLATES:
-        spec.delete(spec.geom(name))
-        spec.delete(spec.material(name))
-        spec.delete(spec.texture(name))
-
-
 def add_markers(spec: mujoco.MjSpec, folder: Path) -> None:
     for name, marker_id, body, size, position in PLATES:
         path = folder / f"{name}.png"

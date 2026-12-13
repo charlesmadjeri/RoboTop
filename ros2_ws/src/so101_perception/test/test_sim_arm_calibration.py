@@ -6,9 +6,9 @@ from so101_perception.arm_poses import PRESET_POSES
 from so101_perception.arm_session import collect_samples
 from so101_perception.calibrate_from_arm import evaluate, refusal
 from so101_perception.detector import detect_cube
-from so101_perception.projection import CUBE_MARKER_HEIGHT, project_to_plane
+from so101_perception.projection import project_to_plane
 
-GRASP_OFFSET = np.array([0.0, 0.03, 0.04])
+GRASP_OFFSET = np.array([0.0, 0.01, 0.02])
 SPEED = 0.8
 TABLE_GRID = [(x, y) for x in (0.15, 0.25, 0.35) for y in (-0.15, 0.0, 0.15)]
 
@@ -16,8 +16,8 @@ TABLE_GRID = [(x, y) for x in (0.15, 0.25, 0.35) for y in (-0.15, 0.0, 0.15)]
 def table_error(arm: SimArm, found: np.ndarray) -> float:
     errors = []
     for x, y in TABLE_GRID:
-        u, v = arm.pixel_of(np.array([x, y, CUBE_MARKER_HEIGHT]))
-        errors.append(np.linalg.norm(project_to_plane(u, v, arm.K, found, CUBE_MARKER_HEIGHT)[:2] - [x, y]))
+        u, v = arm.pixel_of(np.array([x, y, 0.025]))
+        errors.append(np.linalg.norm(project_to_plane(u, v, arm.K, found, 0.025)[:2] - [x, y]))
     return float(np.max(errors))
 
 

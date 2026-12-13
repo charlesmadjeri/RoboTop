@@ -32,7 +32,6 @@ class Lighting:
 class Scene:
     def __init__(self, width: int = 320, height: int = 240, with_markers: bool = False):
         spec = mujoco.MjSpec.from_file(str(SCENE_PATH))
-        markers.remove_sim_markers(spec)
         for index in range(MAX_DECOYS):
             body = spec.worldbody.add_body(name=f"decoy_{index}", mocap=True, pos=PARK.tolist())
             body.add_geom(

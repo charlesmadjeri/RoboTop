@@ -1,8 +1,5 @@
 # Detecting the cube and the drop box
 
-> The package no longer uses HSV: it reads ArUco markers, see `docs/perception-markers.md`. This page is the benchmark
-> that compared the methods. The HSV code now lives in `scripts/perception_bench/hsv.py`.
-
 `so101_perception/detection.py` takes an `rgb8` image and returns the pixel `(u, v)` of the red cube
 and of the drop box, or `None` when nothing is found. It has no ROS import, so it runs the same on the
 simulated frames and on the real camera. Projection to 3D is the job of the next step.

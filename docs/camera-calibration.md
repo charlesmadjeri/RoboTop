@@ -57,7 +57,7 @@ the pairs.
   absorbs the grasp and the part of the cube hidden by the jaws. It is only observable when the gripper orientation
   changes between poses, so a wrist that never rotates is refused, unless the offset is fixed (`fit_offset=False`).
 - The poses must not lie on one plane: lift the cube to different heights.
-- A first solve with a robust loss drops the poses whose detection disagrees (the arm hiding the cube). The
+- A first solve with a robust loss drops the poses whose detection disagrees (a red decoy, the arm hiding the cube). The
   fit then runs again on the kept poses. If the median residual stays above 30 px, nothing is returned.
 - `leave_one_out_errors` fits without each kept pose in turn and returns how far its predicted cube lies from its pixel
   ray, in meters. It needs at least 9 kept poses.
@@ -75,13 +75,13 @@ The cube is the printed part of the simulator (`hollow_cube_rhombus_50mm.stl`): 
 the table, hollow. The solve does not need its size: the offset between the cube center and the gripper frame is
 fitted. The size matters in two other places.
 
-- **`cube_height`.** The node projects the cube pixel on the plane at the height of the cube plate, 0.051 m, the
+- **`cube_height`.** The node projects the cube pixel on the plane at the height of the cube center, 0.025 m, the
   default of the node and of `calibrate_camera` (`--cube-height`). A wrong value shifts the cube on the table by the
   height error times the tangent of the ray angle from the vertical: 5 mm of error gives 5 mm at 45 degrees. Another
   cube needs its own value, half its side.
-- **The detected pixel.** It is the center of the plate on the cube top, 0.051 m above the table when the cube rests
-  on it (`docs/perception-markers.md`). A held cube turns the plate away from the camera in some poses: those poses
-  are skipped.
+- **The detected pixel.** It is the centroid of the visible blob, and the side faces of a cube seen from the side
+  move it above the center. On the simulated cube, 0.025 m is still the best plane (`docs/perception-projection.md`).
+  The holes do not move it.
 
 Keep the cube low during the run too: the poses calibrate best around where the cube will be used, near the table.
 They only need a spread of 1 cm in height, because a calibration from poses on one plane is refused.
@@ -133,8 +133,8 @@ the optical frame (z forward, y down) in the robot frame, the matrix that `proje
 
 ### Method
 
-`detection.find_cube` gives the pixel of the cube marker in each frame. The markers lie on the plane `z = 0.051` (the
-height of the plate on the cube top), so they are a planar set of points of known place: `cv2.solvePnP` (`SOLVEPNP_IPPE`, made for a
+`detection.find_cube` gives the pixel of the cube center in each frame. The centers lie on the plane `z = 0.025` (the
+cube center height), so they are a planar set of points of known place: `cv2.solvePnP` (`SOLVEPNP_IPPE`, made for a
 planar set, then a Levenberg-Marquardt refinement) gives the pose of the table plane in the camera, and
 `robot_from_camera = plane_pose @ inverse(camera_from_plane)`.
 
@@ -147,9 +147,9 @@ millimeters at best.
 ## Limits
 
 - Calibrating the real `K` and the lens distortion is not included. The estimate from the field of view is as good as the stated angle, and the distortion is ignored. A wide angle lens shows larger errors near the image edges.
-- The cube needs its printed plate (`docs/perception-markers.md`). If it is not found in a real frame, check the print, the light on the paper and the 640x480 size first.
+- The detection of the cube is tuned on simulated colors. If the cube is not found in a real frame, the HSV ranges of `detection.py` need tuning first.
 - The frame comes from a saved image: there is no live capture inside `calibrate_camera`, `grab_frame` does it beforehand.
-- The method trusts the given places and the cube height (`--cube-height`, 0.051 m by default, the plate on the 50 mm cube): a cube that does not rest on the table gives a wrong pose.
+- The method trusts the given places and the cube height (`--cube-height`, 0.025 m by default, the 50 mm cube): a cube that does not rest on the table gives a wrong pose.
 
 ## Tests
 
