@@ -44,7 +44,39 @@ pixi run launch --backend sim
 
 Windows: clone in a path without spaces (e.g. `C:\RoboTop`). WSL2: clone in `~/`, not in `/mnt/c/`.
 
-In a second terminal: `pixi run rviz2`.
+Then see [Run](#run).
+
+## Run
+
+Each terminal starts at the repo root. Terminal 1 runs the stack (driver, robot model, perception, brain), the others are optional.
+
+```bash
+pixi run launch          # terminal 1: simulation
+pixi run rviz2           # terminal 2: visualization
+pixi run python ros2_ws/src/teleoperator/teleoperator/teleoperator_node.py   # terminal 3: keyboard teleoperation
+```
+
+For the real arm, replace terminal 1 with `pixi run launch --backend real --port <port> --torque` (see [Real arm](#real-arm)). Without `--torque` the arm ignores commands.
+
+### Keyboard teleoperation
+
+`launch` does not start the teleoperation node, and `ros2 run` cannot: run the script as above. Hold a key to move the end effector, add Shift to move faster.
+
+| Layout | x | y | z |
+|---|---|---|---|
+| `azerty` | Z / S | Q / D | P / M |
+| `qwerty` | W / S | A / D | P / ; |
+| `qwertz` | W / S | A / D | P / Ö |
+
+The layout is detected from the system. Keys are read from the focused terminal on Wayland, and from the whole desktop otherwise. To force either one, append for example `--ros-args -p keyboard_layout:=azerty -p input:=terminal` (`input` is `terminal` or `pynput`).
+
+### Move to a point
+
+With the stack running, send a target in meters in the `base_link` frame. The brain logs whether it accepts it.
+
+```bash
+pixi run ros2 topic pub --once /go_to_target geometry_msgs/msg/PoseStamped "{header: {frame_id: base_link}, pose: {position: {x: 0.2, y: 0.0, z: 0.1}}}"
+```
 
 ## Commands
 
@@ -57,8 +89,10 @@ In a second terminal: `pixi run rviz2`.
 | `pixi run rviz2` | RViz with `ros2_ws/so101.rviz` |
 | `pixi shell` | Shell with ROS 2 and the workspace sourced |
 | `pixi run ros2 <args>` | Any ROS 2 command |
+| `pixi run ros2 run so101_perception grab_frame` | Save a camera frame of the running stack to `frame.png` |
+| `pixi run ros2 run so101_perception calibrate_from_arm` | Calibrate the camera by moving the arm ([docs/camera-calibration.md](docs/camera-calibration.md)) |
 | `pixi run doctor` | Check the setup, with the fix for each problem |
-| `pixi run test` | Unit tests (`so101_driver`, real backend on a fake bus, functional test helpers) |
+| `pixi run test` | Unit tests (driver, real backend on a fake bus, brain, keyboard input, functional test helpers) |
 | `pixi run functional-test` | Start the simulated stack and RViz headless, move the arm, save screenshots in `artifacts/` |
 | `pixi run clean` | Delete `ros2_ws/build install log` |
 | `pixi add <pkg>`, `pixi add --pypi <pkg>` | Add a dependency, commit `pixi.toml` and `pixi.lock` |
