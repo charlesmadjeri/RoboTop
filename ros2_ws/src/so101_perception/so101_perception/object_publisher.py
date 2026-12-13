@@ -50,9 +50,11 @@ class ObjectPublisher:
         self._K = np.array(info.k).reshape(3, 3)
 
     def on_image(self, image: Image) -> None:
+        if self._K is None:
+            return
         rgb = rgb_from_image(image)
         observe = getattr(self._camera_pose, "observe", None)
-        if observe is not None and self._K is not None:
+        if observe is not None:
             observe(rgb, self._K)
         found = detect(rgb)
         self._publish_overlay(image, rgb, found)
@@ -61,8 +63,6 @@ class ObjectPublisher:
             self._node.get_logger().warning(
                 "camera pose unknown: nothing published", throttle_duration_sec=POSE_WARNING_PERIOD_S
             )
-            return
-        if self._K is None:
             return
         cube, box = locate_detection(found, self._K, pose, self._cube_height, self._box_height)
         self._publish(self._cube_hold, self._object_publisher, cube, image.header.stamp)

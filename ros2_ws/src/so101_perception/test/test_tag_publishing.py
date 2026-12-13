@@ -63,3 +63,10 @@ def test_the_tag_pose_source_is_chosen_when_asked_and_a_file_still_wins(tmp_path
     pose_file = tmp_path / "pose.json"
     save_pose(pose_file, np.eye(4))
     assert not isinstance(make_camera_pose_source(None, str(pose_file), True), TagCameraPose)
+
+
+def test_an_image_before_the_camera_info_is_skipped_without_a_pose_warning():
+    node = FakeNode()
+    publisher = ObjectPublisher(node, FakeTagPose(None), CUBE_CENTER_HEIGHT, DROP_BOX_BLOB_HEIGHT)
+    publisher.on_image(image_of("both"))
+    assert node.logger.warnings == [] and node.publishers[OVERLAY_TOPIC].messages == []
