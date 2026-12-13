@@ -1,6 +1,6 @@
 # From a detected pixel to a 3D point
 
-`so101_perception/projection.py` turns the pixel `(u, v)` of `detection.py` into a point in the robot frame
+`so101_perception/projection.py` turns the pixel `(u, v)` of the marker found by `detection.py` into a point in the robot frame
 (`world`, the base of the arm, table at `z = 0`). It has no ROS import: `K` and the camera pose are arguments.
 
 ## Method
@@ -16,13 +16,14 @@ A single camera gives a ray, not a point. The assumption of our own: **the objec
 height is known and the ray is cut by a horizontal plane. A known object size would also work, but it needs
 a precise blob size, which the tilted view and the holes of the cube do not give.
 
-The plane is not the table (`z = 0`). The detector returns the centroid of the blob the camera sees, which sits
-at the height of the visible mass, not at the base.
+The plane is not the table (`z = 0`): the detector returns the center of a plate, which sits at the height of the
+plate. The pipeline then publishes the cube at its center height (`CUBE_CENTER_HEIGHT` = 0.025 m) and the box on the table.
+The table below was measured with the former blob detector and the plane heights of that time.
 
 | Target | Plane height | Why |
 |---|---|---|
-| Cube | `CUBE_CENTER_HEIGHT` = 0.025 m | Center of the 50 mm cube (see below) |
-| Drop box | `DROP_BOX_BLOB_HEIGHT` = 0.025 m | Mid height of the 5 cm walls, which dominate the blob |
+| Cube | `CUBE_MARKER_HEIGHT` = 0.051 m | Plate on the top face of the 50 mm cube (see below) |
+| Drop box | `DROP_BOX_MARKER_HEIGHT` = 0.005 m | Plate on the floor of the box |
 
 Measured on the simulated scenes (distance on the table between the projected detection and the ground truth):
 

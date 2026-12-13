@@ -3,14 +3,14 @@ import pytest
 from scene_images import DROP_BOX_BASE_XY, EXPECTED, K, ROBOT_FROM_CAMERA, load
 
 from so101_perception.pipeline import locate
-from so101_perception.projection import CUBE_CENTER_HEIGHT, project_to_plane
+from so101_perception.projection import CUBE_CENTER_HEIGHT, CUBE_MARKER_HEIGHT, project_to_plane
 
 TOLERANCE_M = 0.01
 
 
 @pytest.mark.parametrize("scene", ["both", "both_other_pose", "cube_only", "dim_light"])
 def test_cube_is_located_within_one_centimeter_at_its_center_height(scene):
-    truth = project_to_plane(*EXPECTED[scene]["cube"], K, ROBOT_FROM_CAMERA, CUBE_CENTER_HEIGHT)
+    truth = project_to_plane(*EXPECTED[scene]["cube"], K, ROBOT_FROM_CAMERA, CUBE_MARKER_HEIGHT)
     cube, _ = locate(load(scene), K, ROBOT_FROM_CAMERA)
     assert np.linalg.norm(cube[:2] - truth[:2]) < TOLERANCE_M
     assert cube[2] == pytest.approx(CUBE_CENTER_HEIGHT)

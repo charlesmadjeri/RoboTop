@@ -4,7 +4,7 @@ from arm_scene import GRASP_OFFSET, cube_pixels, gripper_poses, noisy_poses
 from cube_scene import K, PLACES, ROBOT_FROM_CAMERA, pose_error, project_places
 
 from so101_perception.arm_calibration import solve_from_arm
-from so101_perception.projection import CUBE_CENTER_HEIGHT, project_to_plane
+from so101_perception.projection import CUBE_MARKER_HEIGHT, project_to_plane
 
 
 def test_exact_arm_poses_give_back_the_camera_pose_and_the_grasp_offset():
@@ -18,7 +18,7 @@ def test_exact_arm_poses_give_back_the_camera_pose_and_the_grasp_offset():
 
 def table_errors(robot_from_camera):
     pixels = project_places(ROBOT_FROM_CAMERA, PLACES)
-    located = [project_to_plane(u, v, K, robot_from_camera, CUBE_CENTER_HEIGHT)[:2] for u, v in pixels]
+    located = [project_to_plane(u, v, K, robot_from_camera, CUBE_MARKER_HEIGHT)[:2] for u, v in pixels]
     return np.linalg.norm(np.array(located) - np.array(PLACES), axis=1)
 
 

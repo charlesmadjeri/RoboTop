@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 from perception_bench.methods.blobs import Shape, best_blob
-from so101_perception.detection import find_drop_box
+from perception_bench.hsv import find_drop_box
 
 BLUR = (5, 5)
 MIN_CHANGE = 30

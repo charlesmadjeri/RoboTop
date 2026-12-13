@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from perception_bench.render import capture
-from so101_perception.detection import find_cube
+from perception_bench.hsv import find_cube
 
 
 def place_cube(scene, x=0.22, y=0.05, yaw=0.3):

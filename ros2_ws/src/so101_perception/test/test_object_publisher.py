@@ -6,7 +6,7 @@ from sensor_msgs.msg import CameraInfo, Image
 
 from so101_perception.object_publisher import DROP_BOX_TOPIC, OBJECT_TOPIC, ObjectPublisher
 from so101_perception.pipeline import locate
-from so101_perception.projection import CUBE_CENTER_HEIGHT, DROP_BOX_BLOB_HEIGHT
+from so101_perception.projection import CUBE_MARKER_HEIGHT, DROP_BOX_MARKER_HEIGHT
 
 STAMP = Time(sec=12, nanosec=34)
 
@@ -55,7 +55,7 @@ def camera_info():
 def start(pose=ROBOT_FROM_CAMERA, known_camera=True):
     node = FakeNode()
     holder = {"pose": pose}
-    publisher = ObjectPublisher(node, lambda: holder["pose"], CUBE_CENTER_HEIGHT, DROP_BOX_BLOB_HEIGHT)
+    publisher = ObjectPublisher(node, lambda: holder["pose"], CUBE_MARKER_HEIGHT, DROP_BOX_MARKER_HEIGHT)
     if known_camera:
         publisher.on_camera_info(camera_info())
     return node, publisher, holder
@@ -158,7 +158,7 @@ def test_the_cube_and_the_box_are_held_independently():
 def test_the_hold_length_is_a_parameter():
     node = FakeNode()
     publisher = ObjectPublisher(
-        node, lambda: ROBOT_FROM_CAMERA, CUBE_CENTER_HEIGHT, DROP_BOX_BLOB_HEIGHT, hold_frames=1
+        node, lambda: ROBOT_FROM_CAMERA, CUBE_MARKER_HEIGHT, DROP_BOX_MARKER_HEIGHT, hold_frames=1
     )
     publisher.on_camera_info(camera_info())
     publisher.on_image(image_of("both"))

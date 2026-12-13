@@ -5,11 +5,12 @@ from so101_sim import SO101Sim
 from so101_perception.arm_poses import ARM_JOINTS
 
 OPTICAL_FROM_MUJOCO = np.diag([1.0, -1.0, -1.0, 1.0])
+MARKER_ABOVE_CENTER = np.array([0.0, 0.0, 0.0255])
 FAR_AWAY = [5.0, 5.0, 5.0, 1.0, 0.0, 0.0, 0.0]
 
 
 class SimArm:
-    def __init__(self, camera_width: int = 320, camera_height: int = 240):
+    def __init__(self, camera_width: int = 640, camera_height: int = 480):
         self.sim = SO101Sim(seed=0, camera_width=camera_width, camera_height=camera_height)
         self.sim.connect()
         self.model, self.data = self.sim.model, self.sim.data
@@ -43,8 +44,8 @@ class SimArm:
         )
 
     def hold_cube(self, offset: np.ndarray) -> None:
-        center = self.gripper_pose() @ np.append(offset, 1.0)
-        self.data.qpos[self._cube_address : self._cube_address + 7] = [*center[:3], 1.0, 0.0, 0.0, 0.0]
+        marker = (self.gripper_pose() @ np.append(offset, 1.0))[:3]
+        self.data.qpos[self._cube_address : self._cube_address + 7] = [*(marker - MARKER_ABOVE_CENTER), 1.0, 0.0, 0.0, 0.0]
         mujoco.mj_forward(self.model, self.data)
 
     def close(self) -> None:

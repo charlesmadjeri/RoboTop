@@ -7,8 +7,8 @@ import pytest
 
 from so101_perception.detection import find_cube, find_drop_box
 from so101_perception.projection import (
-    CUBE_CENTER_HEIGHT,
-    DROP_BOX_BLOB_HEIGHT,
+    CUBE_MARKER_HEIGHT,
+    DROP_BOX_MARKER_HEIGHT,
     pixel_to_ray,
     project_to_plane,
 )
@@ -75,12 +75,12 @@ def test_ray_pointing_toward_the_plane_hits_it_in_front_of_the_camera():
 @pytest.mark.parametrize("scene", ["both", "both_other_pose", "cube_only", "dim_light"])
 def test_detected_cube_projects_within_one_centimeter_of_the_true_position(scene):
     true_pixel = EXPECTED[scene]["cube"]
-    truth = project_to_plane(*true_pixel, K, ROBOT_FROM_CAMERA, CUBE_CENTER_HEIGHT)
-    found = project_to_plane(*find_cube(load(scene)), K, ROBOT_FROM_CAMERA, CUBE_CENTER_HEIGHT)
+    truth = project_to_plane(*true_pixel, K, ROBOT_FROM_CAMERA, CUBE_MARKER_HEIGHT)
+    found = project_to_plane(*find_cube(load(scene)), K, ROBOT_FROM_CAMERA, CUBE_MARKER_HEIGHT)
     assert np.linalg.norm(found[:2] - truth[:2]) < TOLERANCE_M
 
 
 @pytest.mark.parametrize("scene", ["both", "both_other_pose", "box_only", "dim_light"])
 def test_detected_drop_box_projects_within_one_centimeter_of_its_base(scene):
-    found = project_to_plane(*find_drop_box(load(scene)), K, ROBOT_FROM_CAMERA, DROP_BOX_BLOB_HEIGHT)
+    found = project_to_plane(*find_drop_box(load(scene)), K, ROBOT_FROM_CAMERA, DROP_BOX_MARKER_HEIGHT)
     assert np.linalg.norm(found[:2] - DROP_BOX_BASE_XY) < TOLERANCE_M

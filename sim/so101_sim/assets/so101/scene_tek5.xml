@@ -29,6 +29,11 @@
         <!-- Hue and saturation of the printed PLA as seen by the real camera (OpenCV HSV ~168, 185) -->
         <material name="red" rgba="0.80 0.05 0.22 1" specular="0.3" shininess="0.3" />
         <material name="box_mat" rgba="0.35 0.20 0.12 1" />
+        <!-- ArUco plates, ids and sizes of so101_perception/markers.py -->
+        <texture type="2d" name="cube_marker" file="markers/cube_marker.png" />
+        <texture type="2d" name="box_marker" file="markers/box_marker.png" />
+        <material name="cube_marker" texture="cube_marker" />
+        <material name="box_marker" texture="box_marker" />
         <mesh name="pickup_object" file="hollow_cube_rhombus_50mm.stl" scale="0.001 0.001 0.001" />
         <mesh name="pickup_object_collision" file="pickup_object_collision_octant.stl"
             scale="0.001 0.001 0.001" />
@@ -45,6 +50,8 @@
         <body name="pickup_object" pos="0.25 0.05 0.025">
             <freejoint name="pickup_object_free" />
             <geom name="pickup_object_visual" class="pickup_visual" pos="0 0 -0.025" />
+            <geom name="cube_marker" type="box" size="0.023 0.023 0.0004" pos="0 0 0.0255"
+                material="cube_marker" group="2" contype="0" conaffinity="0" density="0" />
             <geom class="pickup_collision" quat="1 0 0 0" />
             <geom class="pickup_collision" quat="0.70711 0 0 0.70711" />
             <geom class="pickup_collision" quat="0 0 0 1" />
@@ -58,6 +65,8 @@
         <!-- Drop box -->
         <body name="drop_box" pos="0.05 0.25 0.0">
             <geom type="box" size="0.05 0.05 0.002" pos="0 0 0.002" material="box_mat" />
+            <geom name="box_marker" type="box" size="0.0275 0.0275 0.0004" pos="0 0 0.0044"
+                material="box_marker" group="2" contype="0" conaffinity="0" density="0" />
             <geom type="box" size="0.05 0.002 0.025" pos="0 0.05 0.025" material="box_mat" />
             <geom type="box" size="0.05 0.002 0.025" pos="0 -0.05 0.025" material="box_mat" />
             <geom type="box" size="0.002 0.05 0.025" pos="0.05 0 0.025" material="box_mat" />

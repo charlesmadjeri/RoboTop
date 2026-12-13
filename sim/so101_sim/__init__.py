@@ -78,8 +78,8 @@ class SO101Sim:
         self,
         scene_path: str | Path = DEFAULT_SCENE,
         camera_name: str = "external_cam",
-        camera_width: int = 320,
-        camera_height: int = 240,
+        camera_width: int = 640,
+        camera_height: int = 480,
         sim_dt_per_step: int = 5,
         seed: int | None = None,
     ):

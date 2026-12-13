@@ -1,6 +1,6 @@
 import numpy as np
 
-from so101_perception.detection import find_cube, find_drop_box
+from perception_bench.hsv import find_cube, find_drop_box
 
 
 def make(empty: np.ndarray):

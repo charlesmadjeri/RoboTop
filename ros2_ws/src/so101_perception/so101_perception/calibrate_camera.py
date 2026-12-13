@@ -8,7 +8,7 @@ import numpy as np
 from so101_perception.camera_pose import intrinsics_from_horizontal_fov, solve_camera_pose
 from so101_perception.detector import detect_cube
 from so101_perception.pose_file import save_pose
-from so101_perception.projection import CUBE_CENTER_HEIGHT, project_to_plane
+from so101_perception.projection import CUBE_MARKER_HEIGHT, project_to_plane
 
 DEFAULT_FOV_DEG = 70.0
 
@@ -17,7 +17,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(description="Compute the camera pose in the robot frame from the red cube laid at known places")
     parser.add_argument("--sample", action="append", nargs=3, required=True, metavar=("IMAGE", "X", "Y"),
                         help="a camera frame with the cube alone in it, and the cube center in the robot frame, in meters")
-    parser.add_argument("--cube-height", type=float, default=CUBE_CENTER_HEIGHT, help="height of the cube center above the table, in meters")
+    parser.add_argument("--cube-height", type=float, default=CUBE_MARKER_HEIGHT, help="height of the cube marker above the table, in meters")
     parser.add_argument("--fov-deg", type=float, default=DEFAULT_FOV_DEG, help="horizontal field of view, estimates K")
     parser.add_argument("--intrinsics", type=float, nargs=4, metavar=("FX", "FY", "CX", "CY"), help="measured K, replaces --fov-deg")
     parser.add_argument("--output", type=Path, default=Path("camera_pose.json"))
