@@ -23,6 +23,16 @@ jobs:
       - run: pixi run build
       - run: pixi run test
 
+  project-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: node --test '.github/scripts/project-sync/*.test.mjs'
+
   functional:
     needs: unit
     runs-on: ubuntu-24.04
