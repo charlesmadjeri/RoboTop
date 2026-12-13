@@ -104,6 +104,8 @@ Copy it to `profiles/<name>.json` for another camera. `profiles/camx.json` loads
 
 The `functional` job runs `pixi run functional-test` under Xvfb with software rendering (`MUJOCO_GL=egl`). It checks `/joint_states` and `/external_cam/image_raw`, takes a screenshot of RViz and a sim camera frame, commands `shoulder_pan` to 0.5 rad, takes a second pair, and fails when the joint did not move or an image did not change. The screenshots, frames and logs are the `functional-test` artifact of the run. Locally it needs `Xvfb` and ImageMagick (`import`); `--target <rad>` changes the move.
 
+Each pull request from this repository also gets a `CI report` comment: the `PR report` job (`scripts/pr_report`) lists the jobs of the CI run and embeds the RViz and simulated camera screenshots of the functional job (`sim-rviz-before`, `sim-rviz-after`, `sim-camera-before`, `sim-camera-after`, and `sim-rviz-failure` when the run fails). The images are assets of the `ci-screenshots` pre-release, kept 30 days, and each push replaces the previous report comment. Forks get no report.
+
 The same job then runs `pixi run functional-test --backend fake-real`: the real backend (`use_sim:=false`) on a fake servo bus, with a virtual USB camera when the runner can load `v4l2loopback`. What stays untested without the arm is listed in [docs/DRIVER.md](docs/DRIVER.md#not-covered-without-the-arm).
 
 ## Troubleshooting
