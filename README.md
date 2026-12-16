@@ -105,6 +105,8 @@ pixi run ros2 topic pub --once /go_to_target geometry_msgs/msg/PoseStamped "{hea
 
 The arm stays "in pieces" until `driver_node` publishes `/joint_states` (see [docs/DRIVER.md](docs/DRIVER.md)).
 
+For kinematics, homing pose, and grasp check rules, see [docs/BRAIN.md](docs/BRAIN.md).
+
 ## Real arm
 
 In a `pixi shell`, use `lerobot-find-port`, `lerobot-calibrate` and `lerobot-find-cameras` as in the [LeRobot SO-101 guide](https://huggingface.co/docs/lerobot/main/en/so101) (`--robot.type=so101_follower`). Then copy `.env.example` to `.env`, fill in the port, the calibration file and the camera, and:
