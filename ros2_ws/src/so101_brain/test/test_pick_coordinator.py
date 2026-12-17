@@ -15,6 +15,9 @@ class FakeNode:
         self.seconds = 10.0
         self.refuse_moves = False
         self.arrived = False
+        self.at_homing = False
+        self.refuse_homing = False
+        self.homing_calls = 0
 
     def declare_parameter(self, name, default):
         return SimpleNamespace(value=default)
@@ -42,6 +45,13 @@ class FakeNode:
 
     def is_object_held(self):
         return False
+
+    def is_at_homing(self):
+        return self.at_homing
+
+    def go_to_homing(self):
+        self.homing_calls += 1
+        return not self.refuse_homing
 
     def move_tcp(self, target, roll):
         self.moves.append((target, roll))

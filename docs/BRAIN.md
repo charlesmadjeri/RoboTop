@@ -32,7 +32,7 @@ Kinematics, gripper control, and pick-and-place intelligence for the SO-ARM101. 
 | `OPEN`, `RISE` | open, go up to `retreat_height_m` | `WAIT_FRESH` |
 | `WAIT_FRESH` | wait for a `/object_position` stamped after the rise | `APPROACH` again, next yaw |
 
-`LIFTED` and `ERROR` are the end states, the next steps hook into them. Reasons: `object_missing`, `object_stale`, `ik_unreachable`, `move_timeout`, `object_not_refreshed`, `grasp_retries_exhausted`.
+`LIFTED` hands over to the place half in the same tick, `ERROR` is the other end state. Reasons: `object_missing`, `object_stale`, `ik_unreachable`, `move_timeout`, `object_not_refreshed`, `grasp_retries_exhausted`.
 
 The cube looks the same every 90 degrees and perception gives no yaw. Attempt 0 uses the neutral wrist roll, attempt n turns it by `n * yaw_step_deg` modulo 90 degrees, set after the IK (the IK only places the TCP) and kept inside the joint limits.
 
@@ -52,3 +52,22 @@ The cube looks the same every 90 degrees and perception gives no yaw. Attempt 0 
 ros2 service call /start_pick std_srvs/srv/Trigger
 ros2 topic echo /pick_state
 ```
+
+### Place
+
+After `LIFTED`, `place_machine.py` carries the cube over the center of `/drop_box_position` (frame `world`, same age rule as the cube, `max_object_age_s`). The wrist roll of the last pick attempt is kept.
+
+| State | Does | Next |
+| --- | --- | --- |
+| `TRANSPORT` | go over the box at `hover_height_m` | `DESCEND_BOX` once arrived |
+| `DESCEND_BOX` | go down by `drop_descent_m` | `RELEASE` once arrived |
+| `RELEASE` | open the gripper, the only place where it opens | `ASCEND` once settled |
+| `ASCEND` | go back up to `hover_height_m` | `HOMING` once arrived |
+| `HOMING` | return to the homing pose (`go_to_homing`) | `IDLE` once at homing |
+
+`/pick_state` shows these states, then `IDLE`. Reasons added to the errors: `box_missing`, `box_stale`, `homing_refused`, and `move_timeout` and `ik_unreachable` as in the pick.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `hover_height_m` | 0.20 | TCP height over the box: walls 5 cm, cube 5 cm, margin |
+| `drop_descent_m` | 0.05 | Descent over the box before the release |
