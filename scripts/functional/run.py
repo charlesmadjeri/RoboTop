@@ -131,8 +131,11 @@ def main():
         started.append(start_stack(out, env, launch_arguments))
         if args.scenario == "pick-and-place":
             import pick_place
+            import shots
 
-            pick_place.scenario(args.runs, args.runs if args.min_successes is None else args.min_successes, alive)
+            started.append(start_rviz(out, env))
+            pick_shots = shots.Shots(shown, out)
+            pick_place.scenario(args.runs, args.runs if args.min_successes is None else args.min_successes, pick_shots, alive)
         elif args.backend == "sim":
             started.append(start_rviz(out, env))
             scenario(out, shown, alive, args.target)

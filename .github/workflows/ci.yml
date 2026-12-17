@@ -62,7 +62,6 @@ jobs:
       - shell: bash
         run: pixi run functional-test 2>&1 | tee artifacts/summary.txt
       - if: "!cancelled()"
-        continue-on-error: true
         shell: bash
         run: pixi run functional-test --scenario pick-and-place --runs 3 --out artifacts/pick-and-place 2>&1 | tee artifacts/pick-and-place.txt
       - if: "!cancelled()"
@@ -97,6 +96,10 @@ jobs:
             source="artifacts/${name/-/_}.png"
             if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-$name.png"; fi
           done
+          for name in rviz-approach rviz-descend rviz-end camera-end; do
+            source="artifacts/pick-and-place/${name/-/_}.png"
+            if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-pick-$name.png"; fi
+          done
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -125,6 +128,30 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/screenshots/sim-camera-after.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-rviz-approach.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-rviz-descend.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-rviz-end.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-camera-end.png
           archive: false
           if-no-files-found: ignore
 

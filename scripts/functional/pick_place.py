@@ -66,7 +66,12 @@ def start_cycle(probe, alive):
     probe.wait_until(started, SETTLE_TIMEOUT_S, "the previous recovery to end and a start to be accepted", alive)
 
 
-def run_once(probe, home, alive):
+def ended(probe, shots):
+    shots.at(probe.state)
+    return label_kind(probe.state) in FINISHED and ("HOMING" in probe.history or label_kind(probe.state) != "IDLE")
+
+
+def run_once(probe, home, shots, alive):
     probe.call("/sim_truth/respawn", alive)
     respawned = time.time()
     probe.wait_until(
@@ -76,10 +81,7 @@ def run_once(probe, home, alive):
     probe.history.clear()
     began = time.monotonic()
     start_cycle(probe, alive)
-    probe.wait_until(
-        lambda: label_kind(probe.state) in FINISHED and ("HOMING" in probe.history or label_kind(probe.state) != "IDLE"),
-        RUN_TIMEOUT_S, "the cycle to end", alive,
-    )
+    probe.wait_until(lambda: ended(probe, shots), RUN_TIMEOUT_S, "the cycle to end", alive)
     seconds = time.monotonic() - began
     end = time.monotonic() + HOME_TIMEOUT_S
     while time.monotonic() < end and not judge.arm_home(probe.joints, home, HOME_TOLERANCE_RAD):
@@ -89,7 +91,7 @@ def run_once(probe, home, alive):
     return {"state": probe.state, "seconds": seconds, "in_box": inside, "at_home": at_home, "ok": probe.state == "IDLE" and inside and at_home}
 
 
-def scenario(runs, min_successes, alive):
+def scenario(runs, min_successes, shots, alive):
     rclpy.init()
     probe = PickProbe()
     try:
@@ -97,7 +99,8 @@ def scenario(runs, min_successes, alive):
         home = {name: value for name, value in probe.joints.items() if name != "gripper"}
         results = []
         for number in range(1, runs + 1):
-            result = run_once(probe, home, alive)
+            result = run_once(probe, home, shots, alive)
+            shots.finish(probe.frame)
             results.append(result)
             print(f"run {number}/{runs}: {result['state']} in {result['seconds']:.0f} s, cube in box {result['in_box']}, arm at home {result['at_home']}, {'ok' if result['ok'] else 'FAILED'}")
         successes = sum(result["ok"] for result in results)

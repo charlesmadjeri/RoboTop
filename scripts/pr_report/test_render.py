@@ -68,3 +68,11 @@ def test_markdown_in_a_job_name_cannot_break_the_table():
     report = render([{"name": "CI", "run_id": 1, "jobs": [hostile], "artifacts": []}])
     assert "](https://evil.test" not in report
     assert report.count("| ✅ passed |") == 1
+
+
+def test_the_pick_and_place_screenshots_have_their_own_section():
+    workflows = [{"name": "CI", "run_id": 1, "jobs": [job("a")], "artifacts": [artifact(1, "sim-pick-rviz-end.png"), artifact(2, "sim-rviz-before.png")]}]
+    body = render(workflows)
+    assert is_screenshot("sim-pick-camera-end.png")
+    assert "**Simulation, pick and place**" in body and "**Simulation, RViz**" in body
+    assert body.index("**Simulation, RViz**") < body.index("**Simulation, pick and place**")
