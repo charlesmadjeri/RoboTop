@@ -91,6 +91,10 @@ class PickMachine:
             return self._fail("object_stale" if obs.ever_seen else "object_missing")
         return self._approach(obs, obs.cube)
 
+    def reset(self) -> None:
+        self.state = State.IDLE
+        self.reason = ""
+
     def move_refused(self) -> None:
         self._fail("ik_unreachable")
 

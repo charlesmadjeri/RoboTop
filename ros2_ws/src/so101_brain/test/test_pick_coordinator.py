@@ -34,6 +34,9 @@ class FakeNode:
     def create_service(self, _type, name, callback):
         self.services[name] = callback
 
+    def create_client(self, _type, _name):
+        return SimpleNamespace(service_is_ready=lambda: False, call_async=lambda _request: None)
+
     def create_timer(self, _period, callback):
         self.timers.append(callback)
 
@@ -41,7 +44,7 @@ class FakeNode:
         return SimpleNamespace(now=lambda: SimpleNamespace(nanoseconds=int(self.seconds * 1e9)))
 
     def get_logger(self):
-        return SimpleNamespace(info=lambda _m: None, warn=self.warnings.append)
+        return SimpleNamespace(info=lambda _m: None, warn=self.warnings.append, error=self.warnings.append)
 
     def arm_arrived(self):
         return self.arrived
@@ -149,5 +152,7 @@ def test_the_timer_moves_the_cycle_forward_and_a_new_start_is_allowed_after_an_e
     node.seconds = 100.0
     node.timers[0]()
     assert coordinator._machine.state == State.ERROR
+    node.at_homing = True
+    node.timers[0]()
     node.subscriptions["/object_position"](cube_msg(stamp_s=100))
     assert start(node).success is True
