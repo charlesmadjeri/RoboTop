@@ -20,6 +20,9 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from so101_sim.placement import place_cube_at_random
+from so101_sim.tags import randomize_table_tags
+
 log = logging.getLogger(__name__)
 
 SOFTWARE_GL = ("llvmpipe", "softpipe", "swrast", "Software Rasterizer", "GDI Generic")
@@ -78,8 +81,8 @@ class SO101Sim:
         self,
         scene_path: str | Path = DEFAULT_SCENE,
         camera_name: str = "external_cam",
-        camera_width: int = 320,
-        camera_height: int = 240,
+        camera_width: int = 640,
+        camera_height: int = 480,
         sim_dt_per_step: int = 5,
         seed: int | None = None,
     ):
@@ -123,6 +126,7 @@ class SO101Sim:
 
         mujoco.mj_forward(self.model, self.data)
         self.randomize_object()
+        randomize_table_tags(self.model, self.data, self._rng, (self.camera_width, self.camera_height))
         self._connected = True
         self._last_step_t = time.perf_counter()
 
@@ -192,16 +196,7 @@ class SO101Sim:
 
     def randomize_object(self, radius_range=(0.18, 0.30), angle_range_deg=(-60, 50)) -> None:
         """Moves pickup_object to a reachable position, with a random yaw."""
-        r = self._rng.uniform(*radius_range)
-        a = np.radians(self._rng.uniform(*angle_range_deg))
-        yaw = self._rng.uniform(0, np.pi / 2)  # the cube is invariant under 90° rotation
-        adr = self.model.joint("pickup_object_free").qposadr[0]
-        self.data.qpos[adr : adr + 3] = [r * np.cos(a), r * np.sin(a), 0.03]
-        self.data.qpos[adr + 3 : adr + 7] = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]
-        self.data.qvel[:] = 0
-        # let the object settle on the ground (physics settling)
-        for _ in range(200):
-            mujoco.mj_step(self.model, self.data)
+        place_cube_at_random(self.model, self.data, self._rng, radius_range, angle_range_deg)
 
     def get_object_position(self) -> np.ndarray:
         """World position of the object, DEBUG/EVALUATION only.

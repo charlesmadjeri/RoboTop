@@ -68,4 +68,4 @@ def test_published_transform_projects_the_simulated_drop_box_where_the_camera_se
     u, v = pixel[:2] / pixel[2]
     sim.disconnect()
     assert in_camera[2] > 0
-    assert (u, v) == pytest.approx((211.1, 170.3), abs=1.0)
+    assert (u, v) == pytest.approx((422.2, 340.6), abs=1.0)
