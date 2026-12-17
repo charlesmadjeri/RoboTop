@@ -107,6 +107,8 @@ The arm stays "in pieces" until `driver_node` publishes `/joint_states` (see [do
 
 For kinematics, homing pose, and grasp check rules, see [docs/BRAIN.md](docs/BRAIN.md).
 
+To run a pick and place cycle and its simulation test, see [docs/pick-and-place.md](docs/pick-and-place.md).
+
 ## Real arm
 
 In a `pixi shell`, use `lerobot-find-port`, `lerobot-calibrate` and `lerobot-find-cameras` as in the [LeRobot SO-101 guide](https://huggingface.co/docs/lerobot/main/en/so101) (`--robot.type=so101_follower`). Then copy `.env.example` to `.env`, fill in the port, the calibration file and the camera, and:

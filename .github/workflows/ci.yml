@@ -45,7 +45,7 @@ jobs:
           pixi-version: v0.78.0
           frozen: true
           cache: true
-      - run: mkdir -p artifacts/fake-real
+      - run: mkdir -p artifacts/fake-real artifacts/pick-and-place
       - id: camera
         continue-on-error: true
         run: |
@@ -62,6 +62,10 @@ jobs:
       - shell: bash
         run: pixi run functional-test 2>&1 | tee artifacts/summary.txt
       - if: "!cancelled()"
+        continue-on-error: true
+        shell: bash
+        run: pixi run functional-test --scenario pick-and-place --runs 3 --out artifacts/pick-and-place 2>&1 | tee artifacts/pick-and-place.txt
+      - if: "!cancelled()"
         shell: bash
         run: pixi run functional-test --backend fake-real --out artifacts/fake-real --camera-index "${{ steps.camera.outputs.index || '-1' }}" 2>&1 | tee artifacts/fake-real/summary.txt
       - if: always()
@@ -70,6 +74,10 @@ jobs:
             echo "### Functional test (simulation)"
             echo '```'
             tail -n 5 artifacts/summary.txt
+            echo '```'
+            echo "### Functional test (pick and place in simulation)"
+            echo '```'
+            tail -n 5 artifacts/pick-and-place.txt
             echo '```'
             echo "### Functional test (real backend on a fake bus)"
             echo '```'
