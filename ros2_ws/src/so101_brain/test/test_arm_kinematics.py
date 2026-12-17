@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pytest
 from so101_brain.arm_kinematics import ArmKinematics
@@ -39,3 +41,9 @@ def test_pose_orientation_is_a_unit_quaternion(kinematics):
 def test_pose_position_matches_forward_kinematics(kinematics):
     position, _ = kinematics.pose(REACHABLE_Q)
     assert np.allclose(position, kinematics.forward(REACHABLE_Q)[:3, 3])
+
+
+def test_the_urdf_loads_without_any_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ArmKinematics(URDF_PATH)
