@@ -14,7 +14,19 @@ it, RViz shows the arm "in pieces". The first version of the driver publishing i
 | `/joint_states` | published, 30 Hz | `sensor_msgs/JointState` | 6 joints in radians, in the order of `JOINT_NAMES` |
 | `/joint_command` | subscribed | `sensor_msgs/JointState` | position targets by joint name, arm joints in radians, gripper in 0-100 % |
 | `/external_cam/image_raw`, `/external_cam/camera_info` | published, 10 Hz | `Image`, `CameraInfo` | sim: provided by `_start_sim_camera`. Real arm: the USB camera read through LeRobot `OpenCVCamera`, published by `frame_publisher.py`, rgb8 |
+| `/motor_temperature` | published, 1 Hz, real arm only | `diagnostic_msgs/DiagnosticArray` | one status per joint, `Present_Temperature` in degrees Celsius as the `temperature_c` value. Read in its own 1 Hz timer, apart from the 50 Hz control tick. The simulation does not simulate it and publishes nothing |
 | `/tf_static` | published once, sim only | `tf2_msgs/TFMessage` | `world` to `external_cam_optical_frame`, the true pose of the simulated camera (`sim_camera_pose.py`). On the real arm the pose comes from `calibrate_camera` instead, see `docs/camera-calibration.md` |
+
+## Services
+
+| Service | Type | Effect |
+| --- | --- | --- |
+| `/set_torque` | `std_srvs/SetBool` | `data: false` releases the torque of every motor, `data: true` holds the present position then enables it (same as `enable_torque:=true` at start). `success: false` with the error in `message` when the bus does not answer, and always on the simulation, which has no torque |
+
+```bash
+ros2 service call /set_torque std_srvs/srv/SetBool "{data: false}"
+ros2 topic echo --once /motor_temperature
+```
 
 ## How it works
 

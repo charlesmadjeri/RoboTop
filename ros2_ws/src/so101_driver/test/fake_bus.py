@@ -11,6 +11,7 @@ DEFAULTS = {
     "phase": 0,
     "torque_enable": 0,
     "present_position": REST_TICK,
+    "present_temperature": 30,
     "goal_position": REST_TICK,
     "homing_offset": 0,
     "min_position_limit": 0,
