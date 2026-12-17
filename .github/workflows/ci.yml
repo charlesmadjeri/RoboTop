@@ -99,9 +99,9 @@ jobs:
             source="artifacts/${name/-/_}.png"
             if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-$name.png"; fi
           done
-          for name in rviz-approach rviz-descend rviz-end camera-end; do
-            source="artifacts/pick-and-place/${name/-/_}.png"
-            if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-pick-$name.png"; fi
+          for name in rviz_pick_approach rviz_pick_descend rviz_pick_end camera_pick_end; do
+            source="artifacts/pick-and-place/$name.png"
+            if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-pick-${name/_pick_/-}.png"; fi
           done
       - if: always()
         uses: actions/upload-artifact@v7
