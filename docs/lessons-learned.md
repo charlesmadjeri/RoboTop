@@ -2,7 +2,7 @@
 
 Problems met while building the pick and place stack, what caused them and the rule that follows. Newest first.
 
-## The jaw closes to its limit and the grasp check rejects the cube
+## The jaw closes to its limit because the cube is not between the pads
 
 **Seen:** in simulation the arm descends, closes the jaw on the cube, then `CHECK` fails, the gripper opens and the arm rises without the cube. It happens on almost every cycle.
 
@@ -16,11 +16,19 @@ Problems met while building the pick and place stack, what caused them and the r
 
 The jaw reaches -0.1745 at `CHECK`. The grasp check accepts a gripper angle between 0.05 and 0.85 rad (a cube stops the jaw at a positive angle), so -0.174 reads as "closed on nothing" and the cycle retries.
 
-**Cause, as far as it is known:** the accepted range was chosen without measuring the simulated cube, and the jaw is commanded to a closing target below the cube width, so it ends at its limit instead of stopping on the cube. Whether the cube is held at that moment (the user sees it locked in the jaw) or squeezed through by the position actuator is not yet established.
+**Second measurement** (same cycle with the simulator truth hook, true cube height next to the gripper angle):
 
-**Rule:** never ship a threshold that nobody measured. Log the value the check compares, on the real cube and in simulation, before choosing the range. The grasp check must decide on contact (the jaw stops before its target, or the load rises), not on a fixed angle alone.
+| Attempt | Gripper at CHECK (rad) | Cube height before, after (cm) |
+| --- | --- | --- |
+| 1 | -0.125 | 2.5, 3.5 |
+| 2 | -0.172 | 2.6, 3.2 |
+| 3 | -0.1745 | 2.5, 2.5 |
 
-**Next:** measure the gripper angle and the jaw load with the cube held, set the range from that, and re-run `pixi run functional-test --scenario pick-and-place`. Real cube values belong to issue #67, the simulation grasp to issue #85.
+**Cause:** the check is right and the threshold is not the problem. A cube between the pads would stop the jaw at several tenths of a radian, not at its mechanical limit. The jaw closes completely every time, so the cube is not between the pads. In attempt 1 something blocks the jaw 0.05 rad above its limit and the cube rises 1 cm: it is pinched by an edge or dragged, which looks like a hold from outside but is not a grasp. In attempt 3 the jaw closes on nothing and the cube does not move.
+
+**Rule:** measure before blaming the check. A check that rejects a bad grasp is doing its job, and widening its range to stop the retries would accept a cube that is not held. The defect is the approach pose: position-only IK leaves the jaw sideways at the cube (issue #85).
+
+**Next:** fix the approach orientation in issue #85, then measure the gripper angle with a cube really held and set the range from that. Real cube values belong to issue #67.
 
 ## A red test must turn CI red
 
