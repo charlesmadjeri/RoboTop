@@ -20,6 +20,9 @@ class FakeNode:
         self.homing_calls = 0
 
     def declare_parameter(self, name, default):
+        if name in self.parameters:
+            raise ValueError(f"Parameter(s) already declared: ['{name}']")
+        self.parameters[name] = default
         return SimpleNamespace(value=default)
 
     def create_publisher(self, _type, _topic, _qos):
@@ -80,6 +83,11 @@ def build(homing=True):
 
 def start(node):
     return node.services["/start_pick"](None, SimpleNamespace(success=None, message=""))
+
+
+def test_every_parameter_is_declared_once():
+    node, _ = build()
+    assert {"move_timeout_s", "hover_height_m", "max_attempts"} <= set(node.parameters)
 
 
 def test_the_state_topic_starts_idle():

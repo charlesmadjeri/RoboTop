@@ -25,6 +25,7 @@ class PickCoordinator:
         self._box_tracker = ObjectTracker()
         self._max_age_s = node.declare_parameter("max_object_age_s", 1.0).value
         yaw_step_deg = node.declare_parameter("yaw_step_deg", 20.0).value
+        move_timeout_s = node.declare_parameter("move_timeout_s", 10.0).value
         self._machine = PickMachine(
             PickConfig(
                 approach_height_m=node.declare_parameter("approach_height_m", 0.10).value,
@@ -33,7 +34,7 @@ class PickCoordinator:
                 retreat_height_m=node.declare_parameter("retreat_height_m", 0.15).value,
                 max_attempts=node.declare_parameter("max_attempts", 10).value,
                 refresh_timeout_s=node.declare_parameter("refresh_timeout_s", 5.0).value,
-                move_timeout_s=node.declare_parameter("move_timeout_s", 10.0).value,
+                move_timeout_s=move_timeout_s,
                 roll_for_attempt=lambda attempt: wrist_roll_for_attempt(attempt, yaw_step_deg, *roll_bounds),
             )
         )
@@ -41,7 +42,7 @@ class PickCoordinator:
             PlaceConfig(
                 hover_height_m=node.declare_parameter("hover_height_m", 0.20).value,
                 drop_descent_m=node.declare_parameter("drop_descent_m", 0.05).value,
-                move_timeout_s=node.declare_parameter("move_timeout_s", 10.0).value,
+                move_timeout_s=move_timeout_s,
             )
         )
         self._published = ""
