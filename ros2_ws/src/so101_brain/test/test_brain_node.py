@@ -45,7 +45,7 @@ def build_fake_node(kinematics, with_homing: bool = True):
     )
     for name in (
         "_clamp", "_publish_end_effector_pose", "_publish_joint_command", "command_gripper", "open_gripper",
-        "close_gripper", "is_object_held", "go_to_homing", "is_at_homing",
+        "close_gripper", "is_object_held", "go_to_homing", "is_at_homing", "move_tcp", "arm_arrived",
     ):
         setattr(fake, name, getattr(BrainNode, name).__get__(fake, _FakeNode))
     return fake
