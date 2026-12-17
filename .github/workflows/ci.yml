@@ -81,3 +81,61 @@ jobs:
         with:
           name: functional-test
           path: artifacts
+      - if: always()
+        name: Name the screenshots
+        run: |
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          for name in rviz-before rviz-after rviz-failure camera-before camera-after; do
+            source="artifacts/${name/-/_}.png"
+            if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-$name.png"; fi
+          done
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-rviz-before.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-rviz-after.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-rviz-failure.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-camera-before.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-camera-after.png
+          archive: false
+          if-no-files-found: ignore
+
+  report:
+    name: PR report
+    needs: [unit, functional]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Post the report and delete the previous one
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: scripts
+        run: python3 -m pr_report.main
