@@ -30,7 +30,7 @@ class PickCoordinator:
         move_timeout_s = node.declare_parameter("move_timeout_s", 10.0).value
         self._machine = PickMachine(
             PickConfig(
-                approach_height_m=node.declare_parameter("approach_height_m", 0.10).value,
+                approach_height_m=node.declare_parameter("approach_height_m", 0.08).value,
                 grasp_height_m=node.declare_parameter("grasp_height_m", 0.02).value,
                 lift_height_m=node.declare_parameter("lift_height_m", 0.10).value,
                 retreat_height_m=node.declare_parameter("retreat_height_m", 0.15).value,
@@ -45,7 +45,7 @@ class PickCoordinator:
         self._stopped = ""
         self._place = PlaceMachine(
             PlaceConfig(
-                hover_height_m=node.declare_parameter("hover_height_m", 0.20).value,
+                hover_height_m=node.declare_parameter("hover_height_m", 0.12).value,
                 drop_descent_m=node.declare_parameter("drop_descent_m", 0.05).value,
                 move_timeout_s=move_timeout_s,
             )

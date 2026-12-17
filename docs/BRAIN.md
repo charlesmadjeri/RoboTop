@@ -38,7 +38,7 @@ The cube looks the same every 90 degrees and perception gives no yaw. Attempt 0 
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `approach_height_m` | 0.10 | TCP height above the table while approaching |
+| `approach_height_m` | 0.08 | TCP height above the table while approaching |
 | `grasp_height_m` | 0.02 | TCP height to close the jaw, to measure on the arm: the jaw enters the cube, the TCP is not its center |
 | `lift_height_m` | 0.10 | TCP height after the grasp |
 | `retreat_height_m` | 0.15 | TCP height after a miss, to see the cube again |
@@ -69,7 +69,7 @@ After `LIFTED`, `place_machine.py` carries the cube over the center of `/drop_bo
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `hover_height_m` | 0.20 | TCP height over the box: walls 5 cm, cube 5 cm, margin |
+| `hover_height_m` | 0.12 | TCP height over the box: walls 5 cm, the cube hangs 2.5 cm below the TCP, margin (higher is out of reach with the gripper pointing down) |
 | `drop_descent_m` | 0.05 | Descent over the box before the release |
 
 ## Errors and emergency stop

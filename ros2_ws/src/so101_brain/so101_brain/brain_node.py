@@ -162,7 +162,7 @@ class BrainNode(rclpy.node.Node):
             self.get_logger().warn("move refused: homing pose not captured yet")
             return False
         try:
-            q = solve_target(self._kinematics, target, self._current_q, REACH_TOLERANCE_M)
+            q = solve_target(self._kinematics, target, self._current_q, REACH_TOLERANCE_M, wrist_roll is not None, wrist_roll)
         except TargetRefused as error:
             self.get_logger().warn(f"move refused: {error}")
             return False

@@ -2,6 +2,14 @@
 
 Problems met while building the pick and place stack, what caused them and the rule that follows. Newest first.
 
+## The TCP is at the fixed jaw, not between the pads
+
+**Seen:** after the IK pointed the gripper down, the cube was still pushed during the descent.
+
+**Cause:** the TCP frame sits at the fixed jaw and the moving jaw opens about 5 cm to one side. Aiming the TCP at the cube put the fixed jaw on top of it.
+
+**Rule:** aim the point between the pads at the object. The offset is along the jaw opening, which depends on the pan and the wrist roll, so it is recomputed from the forward kinematics of the solution. Also: the arm pans the opposite way to the usual sign, so a second IK start built from `atan2(y, x)` must use `-atan2`; a wrong-sign start made every far target look unreachable.
+
 ## The jaw closes to its limit because the cube is not between the pads
 
 **Seen:** in simulation the arm descends, closes the jaw on the cube, then `CHECK` fails, the gripper opens and the arm rises without the cube. It happens on almost every cycle.

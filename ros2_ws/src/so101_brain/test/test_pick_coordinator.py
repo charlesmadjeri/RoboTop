@@ -103,7 +103,7 @@ def test_start_goes_above_the_cube_and_publishes_the_state():
     node.subscriptions["/object_position"](cube_msg())
     response = start(node)
     assert response.success is True and response.message == "APPROACH"
-    assert node.moves == [([0.2, 0.05, 0.10], 0.0)]
+    assert node.moves == [([0.2, 0.05, 0.08], 0.0)]
     assert node.gripper_calls == ["open"]
     assert node.published[-1].data == "APPROACH"
 
