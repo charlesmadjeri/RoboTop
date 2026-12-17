@@ -94,8 +94,7 @@ class BrainNode(rclpy.node.Node):
         if not self.has_homing_pose:
             self.get_logger().warn("Gripper command refused: homing pose not captured yet")
             return False
-        clamped = max(GRIPPER_CLOSED_PCT, min(GRIPPER_OPEN_PCT, self._gripper.start_command(pct)))
-        self._publish_joint_command(["gripper"], [clamped])
+        self._publish_joint_command(["gripper"], [self._gripper.start_command(pct)])
         return True
 
     def open_gripper(self) -> bool:

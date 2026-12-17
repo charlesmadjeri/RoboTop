@@ -12,8 +12,6 @@ def gripper_rad_to_pct(rad: float) -> float:
 
 
 class GripperController:
-    """Tracks gripper commands, non-blocking settle state, and calibrated grasp checks."""
-
     def __init__(
         self,
         open_pct: float = GRIPPER_OPEN_PCT,
@@ -34,7 +32,6 @@ class GripperController:
 
         self.current_rad: float | None = None
         self._target_pct: float | None = None
-        self._moving = False
         self._settled = True
         self._last_rad: float | None = None
         self._stable_ticks = 0
@@ -47,7 +44,6 @@ class GripperController:
     def start_command(self, pct: float) -> float:
         clamped = float(max(GRIPPER_CLOSED_PCT, min(GRIPPER_OPEN_PCT, pct)))
         self._target_pct = clamped
-        self._moving = True
         self._settled = False
         self._last_rad = self.current_rad
         self._stable_ticks = 0
@@ -55,7 +51,7 @@ class GripperController:
         return clamped
 
     def update_settle(self) -> None:
-        if not self._moving or self.current_rad is None:
+        if self._settled or self.current_rad is None:
             return
         self._elapsed_ticks += 1
         if self._last_rad is not None and abs(self.current_rad - self._last_rad) <= self._settle_tol_rad:
@@ -64,7 +60,6 @@ class GripperController:
             self._stable_ticks = 0
         self._last_rad = self.current_rad
         if self._stable_ticks >= self._settle_ticks or self._elapsed_ticks >= self._timeout_ticks:
-            self._moving = False
             self._settled = True
 
     def is_object_held(self) -> bool:

@@ -51,7 +51,7 @@ def build_fake_node(kinematics, with_homing: bool = True):
     return fake
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def kinematics():
     return ArmKinematics(default_urdf_path())
 
