@@ -101,7 +101,7 @@ pixi run ros2 topic pub --once /go_to_target geometry_msgs/msg/PoseStamped "{hea
 
 ## RViz
 
-`pixi run rviz2` shows a grid, the robot model (`/robot_description`) and the simulation camera (`/external_cam/image_raw`). The model is preloaded in `ros2_ws/so101.rviz`, there is nothing to add by hand.
+`pixi run rviz2` shows a grid, the robot model (`/robot_description`), the simulation camera (`/external_cam/image_raw`) and the estimated end-effector pose (`/end_effector_pose`, green axes). The model is preloaded in `ros2_ws/so101.rviz`, there is nothing to add by hand.
 
 The arm stays "in pieces" until `driver_node` publishes `/joint_states` (see [docs/DRIVER.md](docs/DRIVER.md)).
 
