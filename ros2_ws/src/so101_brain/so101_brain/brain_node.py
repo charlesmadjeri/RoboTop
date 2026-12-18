@@ -9,12 +9,15 @@ from sensor_msgs.msg import JointState
 from so101_brain.arm_kinematics import ArmKinematics
 from so101_brain.gripper_controller import GRIPPER_CLOSED_PCT, GRIPPER_OPEN_PCT, GripperController, gripper_rad_to_pct
 from so101_brain.joint_interpolator import JointInterpolator
+from so101_brain.pick_coordinator import PickCoordinator
+from so101_brain.target_move import WRIST_ROLL_INDEX, TargetRefused, solve_target, with_wrist_roll
 
 ARM_JOINT_NAMES = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]
 JOINT_NAMES = ARM_JOINT_NAMES + ["gripper"]
 BASE_FRAME = "base_link"
 REACH_TOLERANCE_M = 0.01
 CONTROL_PERIOD_S = 0.02
+ARRIVAL_TOLERANCE_RAD = 0.02
 
 
 def default_urdf_path() -> str:
@@ -50,6 +53,7 @@ class BrainNode(rclpy.node.Node):
         self.create_subscription(Vector3Stamped, "/instruction_vector", self._cb_instruction_vector, 1)
         self.create_subscription(PoseStamped, "/go_to_target", self._cb_go_to_target, 1)
         self.create_timer(CONTROL_PERIOD_S, self._control_loop)
+        self._pick = PickCoordinator(self, self._kinematics.joint_bounds(WRIST_ROLL_INDEX))
         self.get_logger().info("Brain node ready.")
 
     @property
@@ -147,26 +151,28 @@ class BrainNode(rclpy.node.Node):
             self._interpolator.target = q_sol
 
     def _cb_go_to_target(self, msg: PoseStamped) -> bool:
-        if not self.has_homing_pose or not self._interpolator.ready:
-            self.get_logger().warn("go_to_target refused: homing pose not captured yet")
-            return False
         frame = msg.header.frame_id
         if frame not in ("", BASE_FRAME):
             self.get_logger().warn(f"go_to_target refused: header.frame_id must be {BASE_FRAME}, got {frame}")
             return False
-        target = [msg.pose.position.x, msg.pose.position.y, msg.pose.position.z]
+        return self.move_tcp([msg.pose.position.x, msg.pose.position.y, msg.pose.position.z])
+
+    def move_tcp(self, target: list[float], wrist_roll: float | None = None) -> bool:
+        if not self.has_homing_pose or not self._interpolator.ready:
+            self.get_logger().warn("move refused: homing pose not captured yet")
+            return False
         try:
-            q_sol = self._kinematics.solve(target, self._current_q)
-        except ValueError as error:
-            self.get_logger().warn(f"go_to_target refused: IK failed: {error}")
+            q = solve_target(self._kinematics, target, self._current_q, REACH_TOLERANCE_M)
+        except TargetRefused as error:
+            self.get_logger().warn(f"move refused: {error}")
             return False
-        error_cm = self._kinematics.error(q_sol, target) * 100.0
-        if error_cm >= REACH_TOLERANCE_M * 100.0:
-            self.get_logger().warn(f"go_to_target refused: target unreachable (IK error {error_cm:.2f} cm)")
-            return False
-        self._interpolator.target = q_sol
-        self.get_logger().info(f"go_to_target accepted (IK error {error_cm:.2f} cm)")
+        self._teleop_active = False
+        self._interpolator.target = q if wrist_roll is None else with_wrist_roll(q, wrist_roll)
         return True
+
+    def arm_arrived(self, tolerance_rad: float = ARRIVAL_TOLERANCE_RAD) -> bool:
+        reached = all(abs(c - t) <= tolerance_rad for c, t in zip(self._current_q, self._interpolator.target))
+        return self._interpolator.at_target() and reached
 
     def _control_loop(self):
         if not self.has_homing_pose or not self._interpolator.ready:

@@ -15,6 +15,9 @@ class JointInterpolator:
     def hold(self):
         self.target = list(self.commanded)
 
+    def at_target(self) -> bool:
+        return all(abs(t - c) <= self._tolerance for t, c in zip(self.target, self.commanded))
+
     def step(self) -> list[float] | None:
         moved = False
         for i in range(self._count):

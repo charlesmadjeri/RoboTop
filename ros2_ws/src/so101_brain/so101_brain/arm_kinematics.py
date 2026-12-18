@@ -40,3 +40,7 @@ class ArmKinematics:
 
     def error(self, q: list[float], target: list[float]) -> float:
         return float(np.linalg.norm(self.position(q) - np.array(target)))
+
+    def joint_bounds(self, index: int) -> tuple[float, float]:
+        low, high = self._chain.links[index + 1].bounds
+        return float(low), float(high)
