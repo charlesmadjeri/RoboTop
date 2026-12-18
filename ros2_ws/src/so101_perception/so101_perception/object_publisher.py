@@ -3,11 +3,13 @@ from typing import Callable
 import numpy as np
 from geometry_msgs.msg import PoseStamped
 from sensor_msgs.msg import CameraInfo, Image
+from visualization_msgs.msg import Marker
 
 from so101_perception.camera_pose_source import ROBOT_FRAME
 from so101_perception.hold_policy import DEFAULT_HOLD_FRAMES, HoldPolicy
 from so101_perception.detector import detect
 from so101_perception.image_message import image_from_rgb, rgb_from_image
+from so101_perception.object_marker import OBJECT_MARKER_TOPIC, object_marker
 from so101_perception.overlay import draw_overlay, status_line
 from so101_perception.pipeline import locate_detection
 
@@ -43,6 +45,7 @@ class ObjectPublisher:
         self._object_publisher = node.create_publisher(PoseStamped, OBJECT_TOPIC, 10)
         self._drop_box_publisher = node.create_publisher(PoseStamped, DROP_BOX_TOPIC, 10)
         self._overlay_publisher = node.create_publisher(Image, OVERLAY_TOPIC, 1)
+        self._marker_publisher = node.create_publisher(Marker, OBJECT_MARKER_TOPIC, 10)
         self._cube_hold = HoldPolicy[PoseStamped](hold_frames)
         self._box_hold = HoldPolicy[PoseStamped](hold_frames)
 
@@ -65,7 +68,9 @@ class ObjectPublisher:
             )
             return
         cube, box = locate_detection(found, self._K, pose, self._cube_height, self._box_height)
-        self._publish(self._cube_hold, self._object_publisher, cube, image.header.stamp)
+        cube_pose = self._publish(self._cube_hold, self._object_publisher, cube, image.header.stamp)
+        if cube_pose is not None:
+            self._marker_publisher.publish(object_marker(cube_pose))
         self._publish(self._box_hold, self._drop_box_publisher, box, image.header.stamp)
 
     def _publish_overlay(self, image: Image, rgb, found) -> None:
@@ -74,7 +79,8 @@ class ObjectPublisher:
         self._overlay_publisher.publish(image_from_rgb(draw_overlay(rgb, found, tags, status), image.header))
 
     @staticmethod
-    def _publish(policy: HoldPolicy[PoseStamped], publisher, position: np.ndarray | None, stamp) -> None:
+    def _publish(policy: HoldPolicy[PoseStamped], publisher, position: np.ndarray | None, stamp) -> PoseStamped | None:
         reading = policy.update(None if position is None else pose_message(position, stamp))
         if reading.value is not None:
             publisher.publish(reading.value)
+        return reading.value

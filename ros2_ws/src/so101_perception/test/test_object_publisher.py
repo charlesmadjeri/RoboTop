@@ -4,6 +4,7 @@ from builtin_interfaces.msg import Time
 from scene_images import DROP_BOX_BASE_XY, K, ROBOT_FROM_CAMERA, load
 from sensor_msgs.msg import CameraInfo, Image
 
+from so101_perception.object_marker import OBJECT_MARKER_TOPIC
 from so101_perception.object_publisher import DROP_BOX_TOPIC, OBJECT_TOPIC, ObjectPublisher
 from so101_perception.pipeline import locate
 from so101_perception.projection import CUBE_CENTER_HEIGHT, DROP_BOX_BLOB_HEIGHT
@@ -73,6 +74,21 @@ def test_both_targets_are_published_in_the_robot_frame_with_the_image_stamp():
         assert (position.x, position.y, position.z) == pytest.approx(expected)
         assert message.pose.orientation.w == 1.0
     assert np.linalg.norm(np.array(DROP_BOX_BASE_XY) - box[:2]) < 0.01
+
+
+def test_the_cube_marker_shows_the_published_cube_position():
+    node, publisher, _ = start()
+    publisher.on_image(image_of("both"))
+    [cube] = node.publishers[OBJECT_TOPIC].messages
+    [marker] = node.publishers[OBJECT_MARKER_TOPIC].messages
+    assert marker.pose == cube.pose
+    assert marker.header.stamp == STAMP
+
+
+def test_no_cube_marker_is_published_without_a_cube():
+    node, publisher, _ = start()
+    publisher.on_image(image_of("box_only"))
+    assert node.publishers[OBJECT_MARKER_TOPIC].messages == []
 
 
 def test_only_the_target_in_view_is_published():

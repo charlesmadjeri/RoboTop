@@ -1,0 +1,5 @@
+<library path="so101_rviz_panel">
+  <class name="so101_rviz_panel/ControlPanel" type="so101_rviz_panel::ControlPanel" base_class_type="rviz_common::Panel">
+    <description>Reset and Pick and place buttons.</description>
+  </class>
+</library>
