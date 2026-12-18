@@ -18,10 +18,11 @@ What went wrong while building the pick and place, why, and the rule that follow
 ## Tests and CI must tell the truth
 
 - **A red test must turn CI red.** The pick and place step failed with `0/3 runs succeeded` and CI stayed green because of `continue-on-error: true`. No `continue-on-error` on a test step, ever; a known failure stays red and links its issue. Setup that depends on the runner (the virtual camera) may skip with a notice, a test result may not.
-- **Check that CI actually runs your tests.** Perception (207 tests), the benchmark and `.claude/tests` were never in `pixi run test`. After adding a test, read the job log, not only the job colour. Two of them needed GL libraries that the `unit` job did not install.
+- **Check that CI actually runs your tests.** Perception, the benchmark and `.claude/tests` were never in `pixi run test`. After adding a test, read the job log, not only the job colour. Two of them needed GL libraries that the `unit` job did not install.
 - **A fake must behave like the real class where it can fail.** The fake node accepted a second `declare_parameter` of the same name, the real node raises `ParameterAlreadyDeclaredException`; the unit tests passed and the `functional` job failed. The fake now raises too, and starting the real node is part of verifying a change on parameters.
 - **A test that waits for perception must wait for agreement, not for a stamp.** A detection stamped after the respawn can still show the old cube when the camera lags. The test now waits until perception is within 1.5 cm of the truth (hook `SO101_SIM_TRUTH`), respawns up to 3 times, and prints and counts the cubes it skipped, so a perception weakness stays visible.
 - **Judge what the behaviour promises.** Home is defined by the five arm joints; the recovery opens the gripper, so comparing the gripper joint failed every run.
+- **A test that teleports the cube must let every consumer catch up.** The harness saw the new cube on its own subscription and started the cycle, while the brain, busy on a loaded machine, still held the old sample (the cube lying in the box) and sent the arm to the box. Camera frames of each state of failed runs and the arm position from the joint states at `CHECK` showed it in minutes; guessing at the grasp had cost hours.
 
 ## Kinematics and the arm
 
@@ -35,8 +36,6 @@ What went wrong while building the pick and place, why, and the rule that follow
 - **Do not name an attribute after a private attribute of the base class.** `self._clients` on a `Node` collided with rclpy and gave `KeyError: 0`. Use a specific name.
 - **Test optional numbers with `is None`.** `min_successes or runs` turned 0 into "all must pass".
 - **Pure state machines with a fake node** made the cycle testable without ROS; the price is that every new state (`VERIFY`) needs the fake to simulate what happens in the world (the lifted cube leaves the table).
-
-- **A test that teleports the cube must let every consumer catch up.** The harness saw the new cube on its own subscription and started the cycle, while the brain, busy on a loaded machine, still held the old sample (the cube lying in the box) and sent the arm to the box. Camera frames of each state of failed runs and the arm position from the joint states at `CHECK` showed it in minutes; guessing at the grasp had cost hours.
 
 ## Working with the tools
 
