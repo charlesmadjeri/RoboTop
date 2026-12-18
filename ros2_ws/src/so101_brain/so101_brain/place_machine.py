@@ -3,12 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from so101_brain.pick_machine import Gripper, GoHome, Move, Observation
+from so101_brain.machine_types import GoHome, Gripper, Move, Observation, still_there
 
 
 class PlaceState(str, Enum):
     IDLE = "IDLE"
     TRANSPORT = "TRANSPORT"
+    VERIFY_CARRY = "VERIFY_CARRY"
     DESCEND_BOX = "DESCEND_BOX"
     RELEASE = "RELEASE"
     ASCEND = "ASCEND"
@@ -17,6 +18,8 @@ class PlaceState(str, Enum):
     ERROR = "ERROR"
 
 
+LEFT_BEHIND = "cube_left_behind"
+CARRY_TIMEOUT_S = 3.0
 MOVING_STATES = (PlaceState.TRANSPORT, PlaceState.DESCEND_BOX, PlaceState.ASCEND, PlaceState.HOMING)
 FINISHED_STATES = (PlaceState.IDLE, PlaceState.DONE, PlaceState.ERROR)
 
@@ -35,6 +38,7 @@ class PlaceMachine:
         self.reason = ""
         self._box: tuple[float, float] = (0.0, 0.0)
         self._roll = 0.0
+        self._picked: tuple[float, float] = (0.0, 0.0)
         self._since_s = 0.0
 
     @property
@@ -45,8 +49,9 @@ class PlaceMachine:
         self.state = PlaceState.IDLE
         self.reason = ""
 
-    def start(self, obs: Observation, roll: float) -> list[Move | Gripper | GoHome]:
+    def start(self, obs: Observation, roll: float, picked: tuple[float, float]) -> list[Move | Gripper | GoHome]:
         self.reason = ""
+        self._picked = picked
         if obs.box is None:
             return self._fail("box_stale" if obs.box_seen else "box_missing")
         self._box = (obs.box.xyz[0], obs.box.xyz[1])
@@ -82,6 +87,15 @@ class PlaceMachine:
     def _on_transport(self, obs: Observation) -> list[Move | Gripper | GoHome]:
         if not obs.arrived:
             return []
+        self._enter(PlaceState.VERIFY_CARRY, obs)
+        return []
+
+    def _on_verify_carry(self, obs: Observation) -> list[Move | Gripper | GoHome]:
+        fresh = obs.cube is not None and obs.cube.stamp_s > self._since_s
+        if not fresh and obs.now_s - self._since_s < CARRY_TIMEOUT_S:
+            return []
+        if fresh and still_there(obs.cube, self._picked):
+            return self._fail(LEFT_BEHIND)
         self._enter(PlaceState.DESCEND_BOX, obs)
         return [self._move(self._config.hover_height_m - self._config.drop_descent_m)]
 

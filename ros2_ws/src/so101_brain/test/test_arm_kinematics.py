@@ -47,3 +47,20 @@ def test_the_urdf_loads_without_any_warning():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         ArmKinematics(URDF_PATH)
+
+
+@pytest.mark.parametrize("target", [[0.18, 0.0, 0.02], [0.25, 0.1, 0.02], [0.28, -0.12, 0.03], [0.2, 0.05, 0.08]])
+def test_the_upright_solution_reaches_the_target_with_the_gripper_pointing_down(kinematics, target):
+    q = kinematics.solve_upright(target, [0.0, -1.0, 1.0, 1.5, 0.0])
+    assert kinematics.error(q, target) < 0.005
+    assert kinematics.tilt(q) < 0.1
+
+
+def test_the_upright_solution_keeps_the_wrist_roll_of_the_seed(kinematics):
+    q = kinematics.solve_upright([0.2, 0.05, 0.05], [0.0, -1.0, 1.0, 1.5, 0.8])
+    assert q[4] == 0.8
+
+
+def test_the_plain_ik_leaves_the_gripper_tilted_where_the_upright_one_does_not(kinematics):
+    target, seed = [0.25, 0.1, 0.02], [0.0, 0.0, 0.0, 0.0, 0.0]
+    assert kinematics.tilt(kinematics.solve(target, seed)) > kinematics.tilt(kinematics.solve_upright(target, seed)) + 0.2

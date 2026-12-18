@@ -42,3 +42,24 @@ def test_the_interpolator_is_at_target_only_once_the_command_caught_up():
     for _ in range(3):
         interpolator.step()
     assert interpolator.at_target()
+
+
+def test_a_target_that_needs_a_tilted_gripper_is_refused_with_its_angle(kinematics):
+    with pytest.raises(TargetRefused, match="tilted gripper"):
+        solve_target(kinematics, [0.3, 0.0, 0.25], REACHABLE_Q, 0.05, upright=True)
+
+
+def test_a_pick_target_is_reached_with_the_gripper_pointing_down(kinematics):
+    q = solve_target(kinematics, [0.25, 0.1, 0.02], REACHABLE_Q, 0.01, upright=True)
+    assert kinematics.tilt(q) < 0.1
+
+
+def test_the_roll_given_with_the_target_is_part_of_the_solution(kinematics):
+    q = solve_target(kinematics, [0.22, 0.05, 0.03], REACHABLE_Q, 0.01, True, 0.4)
+    assert q[WRIST_ROLL_INDEX] == pytest.approx(0.4, abs=0.01)
+
+
+def test_a_move_without_a_wrist_roll_is_not_shifted(kinematics):
+    target = list(kinematics.position(REACHABLE_Q))
+    q = solve_target(kinematics, target, REACHABLE_Q, 0.01)
+    assert kinematics.error(q, target) < 0.01

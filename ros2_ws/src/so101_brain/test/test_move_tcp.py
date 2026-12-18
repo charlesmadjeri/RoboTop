@@ -16,9 +16,14 @@ def node(kinematics):
 
 
 def test_move_tcp_turns_only_the_wrist_roll_after_the_ik(node, kinematics):
-    pos = kinematics.position([0.3, -0.6, 0.4, 0.2, 0.0])
-    assert BrainNode.move_tcp(node, list(pos), 0.6) is True
+    assert BrainNode.move_tcp(node, [0.25, 0.1, 0.05], 0.6) is True
     assert node._interpolator.target[4] == 0.6
+
+
+def test_a_move_with_a_wrist_roll_points_the_gripper_down_and_one_without_does_not_care(node, kinematics):
+    BrainNode.move_tcp(node, [0.25, 0.1, 0.05], 0.0)
+    assert kinematics.tilt(node._interpolator.target) < 0.1
+    assert BrainNode.move_tcp(node, list(kinematics.position([0.3, -0.6, 0.4, 0.2, 0.0]))) is True
 
 
 def test_move_tcp_takes_over_from_a_teleop_hold(node, kinematics):

@@ -16,7 +16,7 @@ class GripperController:
         self,
         open_pct: float = GRIPPER_OPEN_PCT,
         closed_pct: float = GRIPPER_CLOSED_PCT,
-        grasp_min_rad: float = 0.05,
+        grasp_min_rad: float = -0.2,
         grasp_max_rad: float = 0.85,
         settle_tol_rad: float = 0.005,
         settle_ticks: int = 5,

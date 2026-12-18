@@ -7,7 +7,7 @@ from std_srvs.srv import Trigger
 
 from so101_brain.object_tracker import ObjectTracker
 from so101_brain.pick_machine import GoHome, Gripper, Move, Observation, PickConfig, PickMachine, State
-from so101_brain.place_machine import PlaceConfig, PlaceMachine, PlaceState
+from so101_brain.place_machine import LEFT_BEHIND, PlaceConfig, PlaceMachine, PlaceState
 from so101_brain.recovery import Recovery
 from so101_brain.safety_monitor import SafetyMonitor
 from so101_brain.yaw_schedule import wrist_roll_for_attempt
@@ -30,7 +30,7 @@ class PickCoordinator:
         move_timeout_s = node.declare_parameter("move_timeout_s", 10.0).value
         self._machine = PickMachine(
             PickConfig(
-                approach_height_m=node.declare_parameter("approach_height_m", 0.10).value,
+                approach_height_m=node.declare_parameter("approach_height_m", 0.08).value,
                 grasp_height_m=node.declare_parameter("grasp_height_m", 0.02).value,
                 lift_height_m=node.declare_parameter("lift_height_m", 0.10).value,
                 retreat_height_m=node.declare_parameter("retreat_height_m", 0.15).value,
@@ -45,7 +45,7 @@ class PickCoordinator:
         self._stopped = ""
         self._place = PlaceMachine(
             PlaceConfig(
-                hover_height_m=node.declare_parameter("hover_height_m", 0.20).value,
+                hover_height_m=node.declare_parameter("hover_height_m", 0.12).value,
                 drop_descent_m=node.declare_parameter("drop_descent_m", 0.05).value,
                 move_timeout_s=move_timeout_s,
             )
@@ -123,10 +123,13 @@ class PickCoordinator:
             self._log_recovery_end()
         elif self._place.running:
             self._apply(self._place.step(obs), self._place)
+            if self._place.reason == LEFT_BEHIND:
+                self._place.reset()
+                self._apply(self._machine.retry(obs))
         else:
             self._apply(self._machine.step(obs))
             if self._machine.state == State.LIFTED:
-                self._apply(self._place.start(obs, self._machine.roll), self._place)
+                self._apply(self._place.start(obs, self._machine.roll, self._machine.picked), self._place)
         self._recover_if_failed(obs)
         self._publish_state()
 

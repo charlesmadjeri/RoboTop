@@ -175,7 +175,7 @@ def test_gripper_open_and_close_wait_for_settled_position(node):
 
 
 def test_grasp_check_succeeds_only_within_calibrated_held_range(node):
-    for rad, expected in ((0.25, True), (-0.10, False), (1.30, False)):
+    for rad, expected in ((0.25, True), (-0.17, True), (-0.25, False), (1.30, False)):
         node.close_gripper()
         for _ in range(4):
             BrainNode._cb_joint_states(node, joint_state_msg(REACHABLE_Q, rad))
