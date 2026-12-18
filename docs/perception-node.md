@@ -10,6 +10,7 @@ Nothing in the node touches the simulator: it reads the camera topics only, so t
 | `/external_cam/image_raw` | subscribed | `sensor_msgs/Image` | rgb8 frame, 10 Hz |
 | `/external_cam/camera_info` | subscribed | `sensor_msgs/CameraInfo` | `K` of the camera |
 | `/object_position` | published, per frame | `geometry_msgs/PoseStamped` | cube center, frame `world`, stamp of the image (the old stamp while held), `z` = cube plane height |
+| `/perception/object_marker` | published, per frame | `visualization_msgs/Marker` | sphere of 3 cm at the cube position, frame `world`, lifetime 1 s so it vanishes once the cube is lost, shown in RViz (`Perceived object marker`) |
 | `/perception/annotated_image` | published, per frame | `sensor_msgs/Image` | camera image with the tags, the cube, the box and the camera pose status drawn on it, shown in RViz (`Perception overlay`) |
 | `/drop_box_position` | published, per frame | `geometry_msgs/PoseStamped` | drop box base, frame `world`, stamp of the image (the old stamp while held), `z = 0` |
 

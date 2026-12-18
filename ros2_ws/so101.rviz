@@ -157,6 +157,18 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /end_effector_pose
       Value: true
+    - Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: Perceived object marker
+      Namespaces:
+        perceived_object: true
+      Topic:
+        Depth: 10
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /perception/object_marker
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
