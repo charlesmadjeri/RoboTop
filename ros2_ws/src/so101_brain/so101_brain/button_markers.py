@@ -3,9 +3,9 @@ from dataclasses import dataclass
 from visualization_msgs.msg import InteractiveMarker, InteractiveMarkerControl, Marker
 
 FRAME = "world"
-BUTTON_SIZE = (0.07, 0.05, 0.02)
+BUTTON_SIZE = (0.06, 0.10, 0.02)
 LABEL_HEIGHT_M = 0.04
-LABEL_SCALE_M = 0.025
+LABEL_SCALE_M = 0.03
 
 
 @dataclass(frozen=True)
@@ -17,8 +17,8 @@ class Button:
 
 
 BUTTONS = (
-    Button("Reset", "/reset_scene", (-0.12, 0.06, 0.02), (0.9, 0.6, 0.1)),
-    Button("Pick and place", "/start_pick", (-0.12, -0.06, 0.02), (0.2, 0.7, 0.3)),
+    Button("Reset", "/reset_scene", (-0.12, 0.065, 0.02), (0.9, 0.6, 0.1)),
+    Button("Pick and place", "/start_pick", (-0.12, -0.065, 0.02), (0.2, 0.7, 0.3)),
 )
 
 
