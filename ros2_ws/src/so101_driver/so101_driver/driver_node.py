@@ -19,6 +19,7 @@ import rclpy.node
 from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
 from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import JointState
+from std_srvs.srv import SetBool
 from so101_sim import SO101Sim
 from tf2_ros import StaticTransformBroadcaster
 
@@ -26,12 +27,15 @@ from so101_driver.camera_info import build_camera_info, pinhole_intrinsics
 from so101_driver.frame_publisher import FramePublisher
 from so101_driver.joint_codec import JOINT_NAMES, command_to_action, observation_to_positions
 from so101_driver.sim_camera_pose import camera_transform
+from so101_driver.temperature import TemperaturePublisher
 from so101_driver.torque import set_torque
+from so101_driver.torque_service import handle_set_torque
 from so101_driver.usb_camera import open_usb_camera
 
 CONTROL_HZ = 50.0
 JOINT_STATE_HZ = 30.0
 CAMERA_HZ = 10.0
+TEMPERATURE_HZ = 1.0
 CAMERA_FRAME = "external_cam_optical_frame"
 ROBOT_FRAME = "world"
 
@@ -65,6 +69,9 @@ class DriverNode(rclpy.node.Node):
 
         self.create_timer(1.0 / CONTROL_HZ, self._control_step)
         self.create_timer(1.0 / JOINT_STATE_HZ, self._publish_joint_states)
+        self.create_service(SetBool, "/set_torque", self._cb_set_torque)
+        if not self._use_sim:
+            self._temperature_publisher = TemperaturePublisher(self, self._robot, TEMPERATURE_HZ)
 
         if self._use_sim:
             self._start_sim_camera()
@@ -86,6 +93,9 @@ class DriverNode(rclpy.node.Node):
         msg = JointState(name=list(JOINT_NAMES), position=observation_to_positions(self._observation))
         msg.header.stamp = self.get_clock().now().to_msg()
         self._joint_state_pub.publish(msg)
+
+    def _cb_set_torque(self, request, response):
+        return handle_set_torque(self._robot, request, response)
 
     def _connect_arm(self, port: str, enable_torque: bool = False) -> SO101Sim | SO101Follower:
         """Creates and connects the backend chosen by use_sim (provided)."""
