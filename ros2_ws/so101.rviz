@@ -1,12 +1,14 @@
 Panels:
   - Class: rviz_common/Displays
-    Help Height: 78
+    Help Height: 65
     Name: Displays
     Property Tree Widget:
       Expanded:
         - /Global Options1
         - /Status1
+        - /Buttons1
       Splitter Ratio: 0.5
+    Tree Height: 1263
   - Class: rviz_common/Selection
     Name: Selection
   - Class: rviz_common/Tool Properties
@@ -24,7 +26,6 @@ Panels:
     Name: Time
     SyncMode: 0
     SyncSource: ""
-
 Visualization Manager:
   Class: ""
   Displays:
@@ -34,7 +35,7 @@ Visualization Manager:
       Color: 160; 160; 164
       Enabled: true
       Line Style:
-        Line Width: 0.03
+        Line Width: 0.029999999329447746
         Value: Lines
       Name: Grid
       Normal Cell Count: 0
@@ -64,6 +65,45 @@ Visualization Manager:
         Expand Link Details: false
         Expand Tree: false
         Link Tree Style: Links in Alphabetic Order
+        base_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        gripper_frame_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        gripper_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        lower_arm_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        moving_jaw_so101_v1_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        shoulder_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        upper_arm_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        wrist_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
       Mass Properties:
         Inertia: false
         Mass: false
@@ -101,58 +141,61 @@ Visualization Manager:
         Value: /perception/annotated_image
       Value: true
     - Alpha: 1
-      Axes Length: 0.05
-      Axes Radius: 0.005
+      Axes Length: 0.05000000074505806
+      Axes Radius: 0.004999999888241291
       Class: rviz_default_plugins/Pose
       Color: 255; 200; 0
       Enabled: true
-      Head Length: 0.03
-      Head Radius: 0.02
+      Head Length: 0.029999999329447746
+      Head Radius: 0.019999999552965164
       Name: Cube position
-      Shaft Length: 0.06
-      Shaft Radius: 0.008
+      Shaft Length: 0.05999999865889549
+      Shaft Radius: 0.00800000037997961
       Shape: Axes
       Topic:
         Depth: 5
         Durability Policy: Volatile
+        Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /object_position
       Value: true
     - Alpha: 1
-      Axes Length: 0.05
-      Axes Radius: 0.005
+      Axes Length: 0.05000000074505806
+      Axes Radius: 0.004999999888241291
       Class: rviz_default_plugins/Pose
       Color: 0; 200; 255
       Enabled: true
-      Head Length: 0.03
-      Head Radius: 0.02
+      Head Length: 0.029999999329447746
+      Head Radius: 0.019999999552965164
       Name: Drop box position
-      Shaft Length: 0.06
-      Shaft Radius: 0.008
+      Shaft Length: 0.05999999865889549
+      Shaft Radius: 0.00800000037997961
       Shape: Axes
       Topic:
         Depth: 5
         Durability Policy: Volatile
+        Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /drop_box_position
       Value: true
     - Alpha: 1
-      Axes Length: 0.05
-      Axes Radius: 0.005
+      Axes Length: 0.05000000074505806
+      Axes Radius: 0.004999999888241291
       Class: rviz_default_plugins/Pose
       Color: 120; 255; 120
       Enabled: true
-      Head Length: 0.03
-      Head Radius: 0.02
+      Head Length: 0.029999999329447746
+      Head Radius: 0.019999999552965164
       Name: End effector pose
-      Shaft Length: 0.06
-      Shaft Radius: 0.008
+      Shaft Length: 0.05999999865889549
+      Shaft Radius: 0.00800000037997961
       Shape: Axes
       Topic:
         Depth: 5
         Durability Policy: Volatile
+        Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /end_effector_pose
@@ -165,17 +208,19 @@ Visualization Manager:
       Topic:
         Depth: 10
         Durability Policy: Volatile
+        Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /perception/object_marker
       Value: true
     - Class: rviz_default_plugins/InteractiveMarkers
+      Enable Transparency: true
       Enabled: true
+      Interactive Markers Namespace: /rviz_buttons
       Name: Buttons
       Show Axes: false
       Show Descriptions: false
       Show Visual Aids: false
-      Update Topic: /rviz_buttons/update
       Value: true
   Enabled: true
   Global Options:
@@ -196,34 +241,37 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.3
+      Distance: 0.8731563687324524
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.05999999865889549
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
       Focal Point:
-        X: 0.08
+        X: 0.07999999821186066
         Y: 0
         Z: 0
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
-      Near Clip Distance: 0.01
-      Pitch: 0.9
+      Near Clip Distance: 0.009999999776482582
+      Pitch: 0.6100002527236938
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz)
-      Yaw: 0.785
+      Yaw: 0.5750002264976501
     Saved: ~
-
 Window Geometry:
   Camera raw:
     collapsed: false
-  Perception overlay:
-    collapsed: false
   Displays:
     collapsed: false
-  Height: 900
-  Width: 1600
-  X: 0
-  Y: 0
+  Height: 1584
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd00000003000000000000011800000302fc0200000004fb000000100044006900730070006c0061007900730100000000000003020000017800fffffffb0000001200530065006c0065006300740069006f006e0000000000000000b1000000ab00fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730000000000000000cf000000ab00fffffffb0000000a005600690065007700730000000000000001230000012300ffffff00000001000001e000000302fc0200000002fb0000001400430061006d00650072006100200072006100770100000000000001810000002100fffffffb0000002400500065007200630065007000740069006f006e0020006f007600650072006c006100790100000181000001810000002100ffffff00000003000006400000003cfc0100000001fb0000000800540069006d00650100000000000006400000046000ffffff000003480000030200000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Perception overlay:
+    collapsed: false
+  QMainWindow State: 000000ff00000000fd0000000300000000000001df00000580fc0200000004fb000000100044006900730070006c006100790073010000004900000580000000d200fffffffb0000001200530065006c0065006300740069006f006e0000000000000000b10000005b00fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730000000000000000cf0000005b00fffffffb0000000a00560069006500770073000000000000000123000000bd00ffffff000000010000039400000580fc0200000002fb0000001400430061006d00650072006100200072006100770100000049000002bd0000001a00fffffffb0000002400500065007200630065007000740069006f006e0020006f007600650072006c00610079010000030c000002bd0000001a00ffffff0000000300000b4000000040fc0100000001fb0000000800540069006d0065010000000000000b400000036100ffffff000005c10000058000000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Selection:
     collapsed: false
   Time:
@@ -232,3 +280,6 @@ Window Geometry:
     collapsed: false
   Views:
     collapsed: false
+  Width: 2880
+  X: 0
+  Y: 0

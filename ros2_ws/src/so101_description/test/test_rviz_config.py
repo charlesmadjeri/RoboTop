@@ -28,5 +28,5 @@ def test_rviz_config_shows_the_end_effector_pose_topic_enabled():
 def test_rviz_config_shows_the_button_markers_on_their_topic():
     config = yaml.safe_load(RVIZ_CONFIG.read_text())
     displays = list(class_displays(config, "rviz_default_plugins/InteractiveMarkers"))
-    assert [d["Update Topic"] for d in displays] == ["/rviz_buttons/update"]
+    assert [d["Interactive Markers Namespace"] for d in displays] == ["/rviz_buttons"]
     assert displays[0]["Enabled"] is True
