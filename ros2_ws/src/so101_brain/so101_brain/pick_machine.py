@@ -37,6 +37,11 @@ class Gripper:
 
 
 @dataclass(frozen=True)
+class GoHome:
+    pass
+
+
+@dataclass(frozen=True)
 class Observation:
     now_s: float
     cube: Sample | None
@@ -44,6 +49,9 @@ class Observation:
     arrived: bool
     gripper_settled: bool
     held: bool
+    box: Sample | None = None
+    box_seen: bool = False
+    at_homing: bool = False
 
 
 @dataclass(frozen=True)
@@ -71,6 +79,10 @@ class PickMachine:
     @property
     def running(self) -> bool:
         return self.state not in FINISHED_STATES
+
+    @property
+    def roll(self) -> float:
+        return self._roll
 
     def start(self, obs: Observation) -> list[Move | Gripper]:
         self.attempt = 0

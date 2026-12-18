@@ -15,8 +15,14 @@ class FakeNode:
         self.seconds = 10.0
         self.refuse_moves = False
         self.arrived = False
+        self.at_homing = False
+        self.refuse_homing = False
+        self.homing_calls = 0
 
     def declare_parameter(self, name, default):
+        if name in self.parameters:
+            raise ValueError(f"Parameter(s) already declared: ['{name}']")
+        self.parameters[name] = default
         return SimpleNamespace(value=default)
 
     def create_publisher(self, _type, _topic, _qos):
@@ -42,6 +48,13 @@ class FakeNode:
 
     def is_object_held(self):
         return False
+
+    def is_at_homing(self):
+        return self.at_homing
+
+    def go_to_homing(self):
+        self.homing_calls += 1
+        return not self.refuse_homing
 
     def move_tcp(self, target, roll):
         self.moves.append((target, roll))
@@ -70,6 +83,11 @@ def build(homing=True):
 
 def start(node):
     return node.services["/start_pick"](None, SimpleNamespace(success=None, message=""))
+
+
+def test_every_parameter_is_declared_once():
+    node, _ = build()
+    assert {"move_timeout_s", "hover_height_m", "max_attempts"} <= set(node.parameters)
 
 
 def test_the_state_topic_starts_idle():
