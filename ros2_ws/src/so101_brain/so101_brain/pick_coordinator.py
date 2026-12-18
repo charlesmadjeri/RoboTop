@@ -7,7 +7,7 @@ from std_srvs.srv import Trigger
 
 from so101_brain.object_tracker import ObjectTracker
 from so101_brain.pick_machine import GoHome, Gripper, Move, Observation, PickConfig, PickMachine, State
-from so101_brain.place_machine import PlaceConfig, PlaceMachine, PlaceState
+from so101_brain.place_machine import LEFT_BEHIND, PlaceConfig, PlaceMachine, PlaceState
 from so101_brain.recovery import Recovery
 from so101_brain.safety_monitor import SafetyMonitor
 from so101_brain.yaw_schedule import wrist_roll_for_attempt
@@ -123,10 +123,13 @@ class PickCoordinator:
             self._log_recovery_end()
         elif self._place.running:
             self._apply(self._place.step(obs), self._place)
+            if self._place.reason == LEFT_BEHIND:
+                self._place.reset()
+                self._apply(self._machine.retry(obs))
         else:
             self._apply(self._machine.step(obs))
             if self._machine.state == State.LIFTED:
-                self._apply(self._place.start(obs, self._machine.roll), self._place)
+                self._apply(self._place.start(obs, self._machine.roll, self._machine.picked), self._place)
         self._recover_if_failed(obs)
         self._publish_state()
 

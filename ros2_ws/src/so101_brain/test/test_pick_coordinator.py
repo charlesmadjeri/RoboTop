@@ -78,6 +78,12 @@ def cube_msg(x=0.2, y=0.05, stamp_s=10, frame="world"):
     return msg
 
 
+def tick(node):
+    if node.published and node.published[-1].data == "VERIFY":
+        node.subscriptions["/object_position"](cube_msg(x=0.5, y=0.5, stamp_s=node.seconds + 1))
+    node.timers[0]()
+
+
 def build(homing=True):
     node = FakeNode(homing)
     coordinator = PickCoordinator(node, (-1.0, 1.0))

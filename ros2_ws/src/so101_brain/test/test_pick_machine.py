@@ -1,5 +1,6 @@
 from so101_brain.object_tracker import Sample
-from so101_brain.pick_machine import Gripper, Move, Observation, PickConfig, PickMachine, State
+from so101_brain.machine_types import Gripper, Move, Observation
+from so101_brain.pick_machine import PickConfig, PickMachine, State
 
 CUBE = Sample(xyz=(0.2, 0.05, 0.025), stamp_s=1.0)
 CONFIG = PickConfig(
@@ -66,7 +67,41 @@ def test_a_held_cube_goes_through_close_check_and_lift():
     assert machine.state == State.CHECK
     assert machine.step(obs(held=True)) == [Move((0.2, 0.05, 0.10), 0.0)]
     machine.step(obs(arrived=True, held=True))
+    assert machine.state == State.VERIFY
+    machine.step(obs(3.0, cube=Sample(xyz=(0.3, 0.2, 0.025), stamp_s=2.5)))
     assert machine.state == State.LIFTED
+
+
+def lifted_and_verifying(machine):
+    machine.step(obs(arrived=True))
+    machine.step(obs(arrived=True))
+    machine.step(obs())
+    machine.step(obs(held=True))
+    machine.step(obs(arrived=True, held=True))
+    assert machine.state == State.VERIFY
+
+
+def test_a_cube_still_seen_where_it_was_after_the_lift_counts_as_a_miss():
+    machine = started()
+    lifted_and_verifying(machine)
+    assert machine.step(obs(3.0, cube=Sample(xyz=(0.205, 0.055, 0.025), stamp_s=2.5))) == [Gripper(open=True)]
+    assert machine.state == State.OPEN
+
+
+def test_a_cube_that_is_not_seen_after_the_lift_is_taken_as_held_once_the_wait_is_over():
+    machine = started()
+    lifted_and_verifying(machine)
+    machine.step(obs(1.5, cube=None))
+    assert machine.state == State.VERIFY
+    machine.step(obs(2.5, cube=None))
+    assert machine.state == State.LIFTED
+
+
+def test_an_old_sample_of_the_cube_on_the_table_is_not_a_verdict():
+    machine = started()
+    lifted_and_verifying(machine)
+    machine.step(obs(1.5, cube=CUBE))
+    assert machine.state == State.VERIFY
 
 
 def test_a_cube_lost_during_the_lift_counts_as_a_miss():
@@ -137,3 +172,21 @@ def test_a_finished_machine_ignores_further_steps():
     machine.move_refused()
     assert machine.step(obs(arrived=True)) == []
     assert machine.running is False
+
+
+def test_a_retry_goes_back_above_the_cube_with_the_next_roll():
+    machine = started()
+    seen = Sample(xyz=(0.21, 0.06, 0.025), stamp_s=5.0)
+    actions = machine.retry(obs(6.0, cube=seen))
+    assert actions == [Gripper(open=True), Move((0.21, 0.06, 0.10), 0.1)]
+    assert (machine.state, machine.attempt) == (State.APPROACH, 1)
+
+
+def test_a_retry_without_a_cube_or_past_the_last_attempt_fails():
+    machine = started()
+    machine.retry(obs(cube=None))
+    assert (machine.state, machine.reason) == (State.ERROR, "object_not_refreshed")
+    machine = started()
+    machine.attempt = 2
+    machine.retry(obs())
+    assert machine.reason == "grasp_retries_exhausted"

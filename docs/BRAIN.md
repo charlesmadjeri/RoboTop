@@ -14,7 +14,7 @@ Kinematics, gripper control, and pick-and-place intelligence for the SO-ARM101. 
 
 - **Commands (`/joint_command`):** Sent as a percentage from `0.0` (closed) to `100.0` (open), configured via `gripper_closed_pct` and `gripper_open_pct`.
 - **Settling:** After a gripper command, `brain_node` monitors consecutive `/joint_states` readings at 50 Hz without blocking the ROS thread. Motion is considered settled once the angle delta stays within `gripper_settle_tolerance_rad` for `gripper_settle_ticks` ticks (or when `gripper_timeout_ticks` is reached).
-- **Grasp check (`is_object_held()`):** Because the jaw enters inside the hollow cube, the outer 5 cm width is not the reference. After closing and settling, the `/joint_states` `gripper` angle (in radians) is compared against `[grasp_min_rad, grasp_max_rad]`. Any reading outside this calibrated range is treated as a missed grasp.
+- **Grasp check (`is_object_held()`):** After closing and settling, the `/joint_states` `gripper` angle (in radians) must lie in `[grasp_min_rad, grasp_max_rad]`. The fixed jaw is inside the hollow cube and only the moving jaw closes on the outside, so a held cube barely changes the closed angle: in simulation 0.0003 to 0.0008 rad from an empty close. The lower bound is therefore below the closing limit (`-0.2`) and the check only rejects a jaw blocked far from closed (above `grasp_max_rad`). Whether the cube is really held is decided by `VERIFY` after the lift, see below. The numbers of the real arm are still to measure (issue #67).
 
 ## Pick cycle
 
@@ -28,21 +28,23 @@ Kinematics, gripper control, and pick-and-place intelligence for the SO-ARM101. 
 | `DESCEND` | go down to `grasp_height_m` | `CLOSE` |
 | `CLOSE` | close the gripper | `CHECK` once settled |
 | `CHECK` | grasp check of the gripper | `LIFT` if held, else `OPEN` |
-| `LIFT` | go up to `lift_height_m` | `LIFTED` if still held, else `OPEN` |
+| `LIFT` | go up to `lift_height_m` | `VERIFY` if still held, else `OPEN` |
+| `VERIFY` | wait for a `/object_position` stamped after the lift, at most `VERIFY_TIMEOUT_S` (1 s) | `OPEN` if the cube is still seen within 2 cm of where it was picked (not lifted), else `LIFTED` (moved, hidden by the arm or not seen) |
 | `OPEN`, `RISE` | open, go up to `retreat_height_m` | `WAIT_FRESH` |
 | `WAIT_FRESH` | wait for a `/object_position` stamped after the rise | `APPROACH` again, next yaw |
 
 `LIFTED` hands over to the place half in the same tick, `ERROR` is the other end state. Reasons: `object_missing`, `object_stale`, `ik_unreachable`, `move_timeout`, `object_not_refreshed`, `grasp_retries_exhausted`.
 
-The cube looks the same every 90 degrees and perception gives no yaw. Attempt 0 uses the neutral wrist roll, attempt n turns it by `n * yaw_step_deg` modulo 90 degrees, set after the IK (the IK only places the TCP) and kept inside the joint limits.
+The cube looks the same every 90 degrees and perception gives no yaw. Attempt 0 uses the neutral wrist roll, attempt n turns it by `n * yaw_step_deg` modulo 90 degrees, part of the IK seed (the TCP is a few millimeters off the roll axis) and kept inside the joint limits. The pick and place moves solve with the gripper pointing down, see [pick-and-place.md](pick-and-place.md#inverse-kinematics).
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `approach_height_m` | 0.08 | TCP height above the table while approaching |
-| `grasp_height_m` | 0.02 | TCP height to close the jaw, to measure on the arm: the jaw enters the cube, the TCP is not its center |
+| `grasp_height_m` | 0.02 | TCP height to close the jaw: the fixed jaw is inside the cube (center at 0.025 m), the moving jaw closes on the outside |
 | `lift_height_m` | 0.10 | TCP height after the grasp |
 | `retreat_height_m` | 0.15 | TCP height after a miss, to see the cube again |
 | `max_attempts` | 10 | Grasp attempts before `grasp_retries_exhausted` |
+| `grasp_min_rad`, `grasp_max_rad` | -0.2, 0.85 | Accepted gripper angle after closing, see the grasp check |
 | `yaw_step_deg` | 20 | Wrist roll step between attempts |
 | `max_object_age_s` | 1.0 | Oldest accepted `/object_position` |
 | `refresh_timeout_s` | 5.0 | Wait for a fresh position after a miss |
@@ -59,13 +61,14 @@ After `LIFTED`, `place_machine.py` carries the cube over the center of `/drop_bo
 
 | State | Does | Next |
 | --- | --- | --- |
-| `TRANSPORT` | go over the box at `hover_height_m` | `DESCEND_BOX` once arrived |
+| `TRANSPORT` | go over the box at `hover_height_m` | `VERIFY_CARRY` once arrived |
+| `VERIFY_CARRY` | the arm is now far from the pick place, so the camera sees it: wait for a `/object_position` stamped after the arrival, at most 3 s (the arm is out of the way, the camera may lag) | the pick again (`APPROACH`, next attempt) if the cube is still seen within 2 cm of where it was picked (`cube_left_behind`), else `DESCEND_BOX` |
 | `DESCEND_BOX` | go down by `drop_descent_m` | `RELEASE` once arrived |
 | `RELEASE` | open the gripper, the only place where it opens | `ASCEND` once settled |
 | `ASCEND` | go back up to `hover_height_m` | `HOMING` once arrived |
 | `HOMING` | return to the homing pose (`go_to_homing`) | `IDLE` once at homing |
 
-`/pick_state` shows these states, then `IDLE`. Reasons added to the errors: `box_missing`, `box_stale`, `homing_refused`, and `move_timeout` and `ik_unreachable` as in the pick.
+`/pick_state` shows these states, then `IDLE`. Reasons added to the errors: `box_missing`, `box_stale`, `homing_refused`, and `move_timeout` and `ik_unreachable` as in the pick. `cube_left_behind` is not an error: it counts as a missed grasp (same `max_attempts`, then `grasp_retries_exhausted`).
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |

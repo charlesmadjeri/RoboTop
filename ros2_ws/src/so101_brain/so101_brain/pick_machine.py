@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
+from so101_brain.machine_types import VERIFY_TIMEOUT_S, GoHome, Gripper, Move, Observation, still_there
 from so101_brain.object_tracker import Sample
 
 
@@ -14,6 +15,7 @@ class State(str, Enum):
     CLOSE = "CLOSE"
     CHECK = "CHECK"
     LIFT = "LIFT"
+    VERIFY = "VERIFY"
     OPEN = "OPEN"
     RISE = "RISE"
     WAIT_FRESH = "WAIT_FRESH"
@@ -23,35 +25,6 @@ class State(str, Enum):
 
 MOVING_STATES = (State.APPROACH, State.DESCEND, State.LIFT, State.RISE)
 FINISHED_STATES = (State.IDLE, State.LIFTED, State.ERROR)
-
-
-@dataclass(frozen=True)
-class Move:
-    xyz: tuple[float, float, float]
-    roll: float
-
-
-@dataclass(frozen=True)
-class Gripper:
-    open: bool
-
-
-@dataclass(frozen=True)
-class GoHome:
-    pass
-
-
-@dataclass(frozen=True)
-class Observation:
-    now_s: float
-    cube: Sample | None
-    ever_seen: bool
-    arrived: bool
-    gripper_settled: bool
-    held: bool
-    box: Sample | None = None
-    box_seen: bool = False
-    at_homing: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,6 +62,18 @@ class PickMachine:
         self.reason = ""
         if obs.cube is None:
             return self._fail("object_stale" if obs.ever_seen else "object_missing")
+        return self._approach(obs, obs.cube)
+
+    @property
+    def picked(self) -> tuple[float, float]:
+        return self._cube
+
+    def retry(self, obs: Observation) -> list[Move | Gripper]:
+        if obs.cube is None:
+            return self._fail("object_not_refreshed")
+        if self.attempt + 1 >= self._config.max_attempts:
+            return self._fail("grasp_retries_exhausted")
+        self.attempt += 1
         return self._approach(obs, obs.cube)
 
     def reset(self) -> None:
@@ -151,6 +136,15 @@ class PickMachine:
         if not obs.arrived:
             return []
         if not obs.held:
+            return self._miss(obs)
+        self._enter(State.VERIFY, obs)
+        return []
+
+    def _on_verify(self, obs: Observation) -> list[Move | Gripper]:
+        fresh = obs.cube is not None and obs.cube.stamp_s > self._since_s
+        if not fresh and obs.now_s - self._since_s < VERIFY_TIMEOUT_S:
+            return []
+        if fresh and still_there(obs.cube, self._cube):
             return self._miss(obs)
         self.state = State.LIFTED
         return []

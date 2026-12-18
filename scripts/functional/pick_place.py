@@ -1,3 +1,4 @@
+import math
 import time
 
 import judge
@@ -11,6 +12,10 @@ from std_srvs.srv import Trigger
 HALF_WIDTH_M = 0.05
 MAX_HEIGHT_M = 0.05
 HOME_TOLERANCE_RAD = 0.05
+PERCEPTION_AGREES_M = 0.015
+PERCEPTION_TIMEOUT_S = 15
+RESPAWN_TRIES = 3
+BRAIN_CATCH_UP_S = 1.5
 SETTLE_TIMEOUT_S = 60
 HOME_TIMEOUT_S = 30
 RUN_TIMEOUT_S = 180
@@ -71,14 +76,32 @@ def ended(probe, shots):
     return label_kind(probe.state) in FINISHED and ("HOMING" in probe.history or label_kind(probe.state) != "IDLE")
 
 
+def perceived(probe):
+    return math.dist(position(probe.cube)[:2], position(probe.truth_cube)[:2]) < PERCEPTION_AGREES_M
+
+
+def place_cube(probe, alive):
+    for attempt in range(1, RESPAWN_TRIES + 1):
+        probe.call("/sim_truth/respawn", alive)
+        respawned = time.time()
+        try:
+            probe.wait_until(
+                lambda: probe.cube and probe.box and stamp_s(probe.cube) > respawned and stamp_s(probe.box) > respawned and perceived(probe),
+                PERCEPTION_TIMEOUT_S, "perception to see the new cube and the box", alive,
+            )
+            probe.spin_for(BRAIN_CATCH_UP_S)
+            return attempt - 1
+        except TimeoutError:
+            seen = None if probe.cube is None else [round(v, 3) for v in position(probe.cube)]
+            print(f"  perception does not see the cube at {[round(v, 3) for v in position(probe.truth_cube)]} (sees {seen}), try {attempt}/{RESPAWN_TRIES}")
+    raise RuntimeError(f"perception never agreed with the position of the cube in {RESPAWN_TRIES} tries")
+
+
 def run_once(probe, home, shots, alive):
-    probe.call("/sim_truth/respawn", alive)
-    respawned = time.time()
-    probe.wait_until(
-        lambda: probe.cube and probe.box and stamp_s(probe.cube) > respawned and stamp_s(probe.box) > respawned,
-        30, "perception to see the new cube and the box", alive,
-    )
+    skipped = place_cube(probe, alive)
     probe.history.clear()
+    start_xyz = position(probe.truth_cube)
+    perceived_xyz = position(probe.cube)
     began = time.monotonic()
     start_cycle(probe, alive)
     probe.wait_until(lambda: ended(probe, shots), RUN_TIMEOUT_S, "the cycle to end", alive)
@@ -88,7 +111,10 @@ def run_once(probe, home, shots, alive):
         probe.spin_for(0.2)
     inside = judge.cube_in_box(position(probe.truth_cube), position(probe.truth_box), HALF_WIDTH_M, MAX_HEIGHT_M)
     at_home = judge.arm_home(probe.joints, home, HOME_TOLERANCE_RAD)
-    return {"state": probe.state, "seconds": seconds, "in_box": inside, "at_home": at_home, "ok": probe.state == "IDLE" and inside and at_home}
+    offset_cm = [round(100 * (c - b), 1) for c, b in zip(position(probe.truth_cube), position(probe.truth_box))]
+    moved_cm = round(100 * math.dist(start_xyz, position(probe.truth_cube)), 1)
+    trail = [label for index, label in enumerate(probe.history) if index == 0 or label != probe.history[index - 1]]
+    return {"skipped": skipped, "trail": trail, "error_cm": round(100 * math.dist(start_xyz[:2], perceived_xyz[:2]), 1), "moved_cm": moved_cm, "state": probe.state, "seconds": seconds, "in_box": inside, "at_home": at_home, "offset_cm": offset_cm, "ok": probe.state == "IDLE" and inside and at_home}
 
 
 def scenario(runs, min_successes, shots, alive):
@@ -102,9 +128,12 @@ def scenario(runs, min_successes, shots, alive):
             result = run_once(probe, home, shots, alive)
             shots.finish(probe.frame)
             results.append(result)
-            print(f"run {number}/{runs}: {result['state']} in {result['seconds']:.0f} s, cube in box {result['in_box']}, arm at home {result['at_home']}, {'ok' if result['ok'] else 'FAILED'}")
+            print(f"run {number}/{runs}: {result['state']} in {result['seconds']:.0f} s, cube in box {result['in_box']} (offset from the box centre {result['offset_cm']} cm, moved {result['moved_cm']} cm), arm at home {result['at_home']}, {'ok' if result['ok'] else 'FAILED'}")
+            if not result["ok"]:
+                print(f"  perception was {result['error_cm']} cm off at the start, states: {' '.join(result['trail'])}")
         successes = sum(result["ok"] for result in results)
-        print(f"pick and place: {successes}/{runs} cubes in the box")
+        skipped = sum(result["skipped"] for result in results)
+        print(f"pick and place: {successes}/{runs} cubes in the box ({skipped} cubes skipped because perception was more than {PERCEPTION_AGREES_M * 100:.1f} cm off)")
         if successes < min_successes:
             raise RuntimeError(f"{successes}/{runs} runs succeeded, expected at least {min_successes}")
     finally:

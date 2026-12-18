@@ -54,13 +54,8 @@ def test_a_pick_target_is_reached_with_the_gripper_pointing_down(kinematics):
     assert kinematics.tilt(q) < 0.1
 
 
-def test_the_cube_ends_between_the_pads_not_at_the_fixed_jaw(kinematics):
-    from so101_brain.target_move import PAD_OFFSET_M, jaw_direction
-    target = [0.22, 0.05, 0.03]
-    q = solve_target(kinematics, target, REACHABLE_Q, 0.01, True, 0.4)
-    tcp = kinematics.position(q)
-    middle = tcp[:2] + PAD_OFFSET_M * jaw_direction(kinematics, q)
-    assert middle == pytest.approx(target[:2], abs=0.005)
+def test_the_roll_given_with_the_target_is_part_of_the_solution(kinematics):
+    q = solve_target(kinematics, [0.22, 0.05, 0.03], REACHABLE_Q, 0.01, True, 0.4)
     assert q[WRIST_ROLL_INDEX] == pytest.approx(0.4, abs=0.01)
 
 

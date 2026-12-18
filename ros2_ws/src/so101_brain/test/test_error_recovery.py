@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from test_pick_coordinator import build, cube_msg
+from test_pick_coordinator import build, cube_msg, tick
 from test_place_coordinator import box_msg
 
 PICK_REASONS = ["object_missing", "object_stale", "ik_unreachable", "move_timeout", "object_not_refreshed", "grasp_retries_exhausted"]
@@ -32,7 +32,7 @@ def test_each_pick_error_goes_back_to_homing_with_the_gripper_open(reason):
     node, coordinator = build()
     running_pick(node)
     fail_in_step(coordinator._machine, reason)
-    node.timers[0]()
+    tick(node)
     assert node.homing_calls == 1
     assert node.gripper_calls == ["open"]
     assert labels(node)[-1] == f"ERROR:{reason}"
@@ -45,13 +45,13 @@ def test_each_place_error_goes_back_to_homing_with_the_gripper_open(reason):
     node.subscriptions["/drop_box_position"](box_msg())
     running_pick(node)
     node.arrived = True
-    for _ in range(8):
-        node.timers[0]()
+    for _ in range(9):
+        tick(node)
     assert coordinator._place.running
     node.homing_calls = 0
     node.gripper_calls.clear()
     fail_in_step(coordinator._place, reason)
-    node.timers[0]()
+    tick(node)
     assert node.homing_calls == 1
     assert node.gripper_calls == ["open"]
     assert labels(node)[-1] == f"ERROR:{reason}"
@@ -76,7 +76,7 @@ def test_a_move_that_never_arrives_goes_home():
     node, _ = build()
     running_pick(node)
     node.seconds = 100.0
-    node.timers[0]()
+    tick(node)
     assert labels(node)[-1] == "ERROR:move_timeout"
     assert node.homing_calls == 1
 
@@ -87,8 +87,8 @@ def test_a_missing_drop_box_goes_home_after_the_lift():
     node.subscriptions["/object_position"](cube_msg())
     start(node)
     node.arrived = True
-    for _ in range(8):
-        node.timers[0]()
+    for _ in range(9):
+        tick(node)
     assert labels(node)[-1] == "ERROR:box_missing"
     assert node.homing_calls == 1
 
@@ -98,11 +98,11 @@ def test_the_recovery_runs_once_and_blocks_a_new_start_until_the_arm_is_home():
     running_pick(node)
     node.seconds = 100.0
     for _ in range(4):
-        node.timers[0]()
+        tick(node)
     assert node.homing_calls == 1
     assert start(node).success is False
     node.at_homing = True
-    node.timers[0]()
+    tick(node)
     node.subscriptions["/object_position"](cube_msg(stamp_s=100))
     assert start(node).success is True
 
@@ -112,7 +112,7 @@ def test_a_refused_homing_is_not_retried():
     node.refuse_homing = True
     start(node)
     assert node.homing_calls == 1
-    node.timers[0]()
+    tick(node)
     assert node.homing_calls == 1
 
 
@@ -120,7 +120,7 @@ def test_an_emergency_stop_does_not_go_home_and_refuses_every_start():
     node, coordinator = build()
     running_pick(node)
     coordinator.emergency_stop("hot_motor:elbow_flex:61")
-    node.timers[0]()
+    tick(node)
     assert node.homing_calls == 0 and node.gripper_calls == []
     assert labels(node)[-1] == "EMERGENCY_STOP:hot_motor:elbow_flex:61"
     node.subscriptions["/object_position"](cube_msg(stamp_s=50))

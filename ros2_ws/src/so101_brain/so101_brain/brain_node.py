@@ -35,7 +35,7 @@ class BrainNode(rclpy.node.Node):
         self._gripper = GripperController(
             open_pct=self.declare_parameter("gripper_open_pct", GRIPPER_OPEN_PCT).value,
             closed_pct=self.declare_parameter("gripper_closed_pct", GRIPPER_CLOSED_PCT).value,
-            grasp_min_rad=self.declare_parameter("grasp_min_rad", 0.05).value,
+            grasp_min_rad=self.declare_parameter("grasp_min_rad", -0.2).value,
             grasp_max_rad=self.declare_parameter("grasp_max_rad", 0.85).value,
             settle_tol_rad=self.declare_parameter("gripper_settle_tolerance_rad", 0.005).value,
             settle_ticks=self.declare_parameter("gripper_settle_ticks", 5).value,

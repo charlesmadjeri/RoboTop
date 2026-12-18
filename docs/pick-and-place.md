@@ -1,36 +1,94 @@
 # Pick and place
 
-One cycle: the camera finds the cube and the drop box, the arm picks the cube, drops it in the box and returns to the homing pose. Everything runs in `so101_brain` (`pick_coordinator.py`), the positions come from `perception_node` and the arm from `driver_node`. The states and every parameter are in [BRAIN.md](BRAIN.md).
+One cycle: the camera finds the cube and the drop box, the arm picks the cube with its gripper pointing down, carries it over the box, drops it and returns to the homing pose. All the decisions are taken in `so101_brain`, the positions come from `perception_node` and the arm from `driver_node` (real arm or MuJoCo simulation). The states and the parameters are tabulated in [BRAIN.md](BRAIN.md), the problems met on the way are in [lessons-learned.md](lessons-learned.md).
 
-## Start a cycle
+## Run it
 
 ```bash
 pixi run launch                                    # driver, description, perception and brain
-ros2 service call /start_pick std_srvs/srv/Trigger
-ros2 topic echo /pick_state
+pixi run ros2 service call /start_pick std_srvs/srv/Trigger
+pixi run ros2 topic echo /pick_state
+pixi run functional-test --scenario pick-and-place --runs 10   # simulation test, see below
 ```
 
-`so101_bringup/launch/so101.launch.py` includes the four launch files, so one command starts the stack (`--backend real --port <port>` for the real arm, see the README).
+`so101_bringup/launch/so101.launch.py` includes the four launch files (`--backend real --port <port> --torque` for the real arm, see the README).
 
-## Interfaces
+## How it works
 
-| Name | Type | Content |
-| --- | --- | --- |
-| `/start_pick` | service `std_srvs/Trigger` | Starts one cycle. Refused while a cycle or a return to homing runs, before the homing pose is captured, and after an emergency stop |
-| `/pick_state` | topic `std_msgs/String`, latched | `APPROACH`, `DESCEND`, `CLOSE`, `CHECK`, `LIFT`, `OPEN`, `RISE`, `WAIT_FRESH`, `TRANSPORT`, `DESCEND_BOX`, `RELEASE`, `ASCEND`, `HOMING`, `IDLE` at the end, `ERROR:<reason>` or `EMERGENCY_STOP:<reason>` |
-| `/object_position`, `/drop_box_position` | subscribed, `PoseStamped` in `world` | Cube and box, from perception only |
-| `/motor_temperature`, `/set_torque` | subscribed, called | Heat stop above 60 degrees, see [BRAIN.md](BRAIN.md#errors-and-emergency-stop) |
+```
+ camera ──> perception_node ──> /object_position, /drop_box_position (PoseStamped, frame world)
+                                        │
+ /start_pick ──> PickCoordinator ───────┘      /pick_state (latched)
+                   │  observation at each tick: positions, arrived, gripper settled, held
+                   ├─ PickMachine   APPROACH DESCEND CLOSE CHECK LIFT VERIFY   (OPEN RISE WAIT_FRESH on a miss)
+                   ├─ PlaceMachine  TRANSPORT VERIFY_CARRY DESCEND_BOX RELEASE ASCEND HOMING
+                   ├─ Recovery      any ERROR: open the gripper, go home, block /start_pick until home
+                   └─ move_tcp(xyz, roll) ──> solve_target ──> 50 Hz joint interpolator ──> /joint_command ──> driver
+ SafetyMonitor: /motor_temperature above 60 C ──> /set_torque false and EMERGENCY_STOP, independent of the cycle
+```
 
-## Check it in simulation
+| Module (`so101_brain/`) | Responsibility |
+| --- | --- |
+| `pick_machine.py`, `place_machine.py` | Pure state machines: an `Observation` in, a list of `Move`, `Gripper`, `GoHome` out. No ROS, tested without a node |
+| `machine_types.py` | The `Observation` and the actions shared by the two machines, and the test of a cube still seen where it was picked |
+| `pick_coordinator.py` | ROS glue: subscriptions, parameters, the observation, the commands of the machines, `/start_pick`, `/pick_state` |
+| `object_tracker.py` | Latest `/object_position` and box with their stamps, other frames and old samples dropped |
+| `target_move.py`, `arm_kinematics.py` | IK of a move (position and gripper pointing down), refusal of unreachable targets |
+| `yaw_schedule.py` | Wrist roll of each grasp attempt |
+| `gripper_controller.py` | Gripper command in percent, settling, angle check |
+| `recovery.py`, `safety_monitor.py`, `temperature_watch.py` | Return home after an error, heat stop |
+
+## The cube and the gripper
+
+The cube is a 5 cm printed cube, hollow, with diamond tunnels through its faces: a hole about 2 cm wide goes through it from the top. On the SO101 the TCP (`gripper_frame_link`) is on the **fixed jaw**. The grasp is built on that:
+
+1. the gripper is open and points straight down, the TCP above the center of the cube;
+2. the arm goes down to `grasp_height_m` (2 cm, the center of the cube is at 2.5 cm): the fixed jaw goes in through the opening;
+3. the moving jaw closes on the outside, so the wall of the cube is pinched between the inside and the outside. The cube moves without a strong squeeze on the gripper motor.
+
+The TCP is therefore aimed at the **center** of the cube, not beside it. Shifting the target sideways to put the cube "between the pads" puts the fixed jaw on top of the cube and pushes it: tried, measured and removed (see the lessons).
+
+Perception gives the position of the center (`cube_height` 0.025 m) and no orientation. The cube looks the same every 90 degrees, so the first attempt uses a neutral wrist roll and each retry turns it by `yaw_step_deg`, modulo 90. In simulation the jaw enters at any roll; a retry is for a problem, not the normal path.
+
+## Inverse kinematics
+
+`ArmKinematics.solve_upright` finds the four positioning joints (pan, shoulder, elbow, wrist flex) that put the TCP on the target with the approach axis of the tool (z of the TCP frame) pointing down. The wrist roll does not change that axis and is part of the seed.
+
+- A bounded least squares on the position error plus `TILT_WEIGHT_M_PER_RAD` (0.02 m per rad) times the tilt. Where the arm cannot reach a target upright it tilts a little instead of failing. `solve_target` refuses a tilt of 0.6 rad (34 degrees) or more and a position error of 1 cm or more.
+- Two starts, the seed (the current joints) and a guess towards the target (`pan = -atan2(y, x)`: this arm pans the opposite way to the usual sign); the cheaper solution wins. One start from the home pose often ends in a local minimum for far targets.
+- A vertical gripper reaches less far and less high than a tilted one, so the heights are low: approach 0.08 m, lift 0.10 m, retreat 0.15 m, over the box 0.12 m (0.20 m is out of reach near the box).
+- Only the moves that carry a wrist roll (pick and place) are upright. Teleop and `go_to_target` keep the position-only IK (`ArmKinematics.solve`).
+
+## The cycle
+
+The tables are in [BRAIN.md](BRAIN.md#pick-cycle). In short: `APPROACH` above the cube with the gripper open, `DESCEND` through the opening, `CLOSE`, `CHECK`, `LIFT`, `VERIFY`.
+
+**What tells that the cube is held.** Not the jaw angle: with the fixed jaw inside the cube a closed jaw reads 0.0003 to 0.0008 rad from an empty one (about -0.174 rad, the mechanical limit), so `CHECK` only rejects a jaw that stays far open. Perception decides, twice. `VERIFY` right after the lift: a fresh `/object_position` still within 2 cm of where the cube was picked means it stayed on the table (a miss). Right over the cube the arm often hides it, so the answer may be silence, which counts as lifted. `VERIFY_CARRY` at the box: the arm is far from the pick place and the camera sees it, so a cube still seen there was left behind, and the pick starts again from the box. On a miss: `OPEN`, `RISE`, `WAIT_FRESH` for a new detection, `APPROACH` with the next roll, up to `max_attempts` for the two causes together.
+
+**Place** ([BRAIN.md](BRAIN.md#place)): `TRANSPORT` at 12 cm over the center of the box, `VERIFY_CARRY`, `DESCEND_BOX` by 5 cm, `RELEASE` (the only place where the gripper opens), `ASCEND`, `HOMING`. `/pick_state` ends with `IDLE`.
+
+**Errors.** Every `ERROR:<reason>` (`object_missing`, `object_stale`, `ik_unreachable`, `move_timeout`, `object_not_refreshed`, `grasp_retries_exhausted`, `box_missing`, `box_stale`, `homing_refused`) opens the gripper and returns to the homing pose; `/start_pick` is refused until the arm is home. `EMERGENCY_STOP:<reason>` (a motor above 60 degrees, a silent temperature topic on the real arm) cuts the torque and is final until the node restarts ([BRAIN.md](BRAIN.md#errors-and-emergency-stop)).
+
+## Simulation test
 
 ```bash
 pixi run functional-test --scenario pick-and-place --runs 10
 ```
 
-For each run the test respawns the cube at random, waits for perception to see it, calls `/start_pick`, follows `/pick_state` and judges the end: the cube is inside the box footprint, below the walls, and the five arm joints are back at the homing pose. It prints one line per run and the number of cubes in the box. `--min-successes <n>` relaxes the pass rule (default: all runs).
+For each run: respawn the cube at random, wait until perception reports it within 1.5 cm of its true position (3 respawns at most, each skipped cube is printed and counted), call `/start_pick`, follow `/pick_state`, then judge the end. A run passes when the state is `IDLE`, the cube is inside the footprint of the box and below its walls, and the five arm joints are back at the homing pose. One line per run (final state, duration, offset of the cube from the center of the box, distance the cube travelled), the state trail of a failed run, and the count of cubes in the box. `--min-successes <n>` relaxes the pass rule, the default is all runs. CI runs 3 cubes and fails if one is missing.
 
-The judge needs the true positions. They are published by a test-only hook (`scripts/functional/sim_truth/sitecustomize.py`, active only with `SO101_SIM_TRUTH=1` in the driver process) as `/sim_truth/object_position` and `/sim_truth/drop_box_position`, with a `/sim_truth/respawn` service. The pipeline never reads them: the position of the cube always comes from perception (`get_object_position()` stays an evaluation tool).
+- **Truth hook.** The judge needs the true positions. `scripts/functional/sim_truth/sitecustomize.py` (active only with `SO101_SIM_TRUTH=1` in the driver process) publishes `/sim_truth/object_position`, `/sim_truth/drop_box_position` and a `/sim_truth/respawn` service. The pipeline never reads them.
+- **Why wait for agreement.** Under software rendering the camera lags: a detection stamped after the respawn can still show the old cube, and the arm then goes to an empty place. The first version of the test did not wait and counted 1 of 8 for a pick that works.
+- **Screenshots.** The first run saves RViz at `APPROACH`, `DESCEND` and the end, and the camera at the end (`scripts/functional/shots.py`). CI uploads them as `sim-pick-*.png` and the report comment of the pull request shows them.
+- **Fast loop.** To tune a grasp without ROS, drive `SO101Sim` directly: `send_action` once per control tick (0.015 rad per tick), the IK of `solve_upright`, `get_object_position()` as the truth. An attempt takes seconds instead of a full cycle.
 
-## State of the simulation run
+## Results and limits
 
-Measured on 10 random cubes: **0 of 10 in the box**, but the cycle now gets much further. The IK points the gripper straight down (`solve_upright`, a small tilt is accepted where the arm cannot reach, 34 degrees at most) and aims the point between the pads at the cube, not the fixed jaw (`PAD_OFFSET_M`, 2 cm along the opening of the jaw). With that, the descent no longer pushes the cube, the jaw closes on it (gripper reading about 0.2 rad, inside the accepted range) and the arm lifts it. Nine cycles out of ten end in `IDLE`. The cube then slips out of the jaw during the swing to the box and lands near where it was picked, so none ends in the box. Heights were lowered to what a gripper pointing down can reach: approach 0.08 m, hover over the box 0.12 m. Perception is not the cause: it agrees with the true cube position to a few millimeters. The CI step runs 3 cubes and is red until they all end in the box: a failing test fails CI. The report comment of the pull request shows RViz at the approach, at the descent and at the end of the first run, and the camera at the end (`sim-pick-*.png`).
+- Simulation, software rendering, a loaded machine: 80 of 80 random cubes in the box (`pixi run functional-test --scenario pick-and-place --runs 80 --min-successes 0`). CI runs 3 cubes and requires all 3.
+- The test waits 1.5 s after each respawn so the brain has the new cube: the cube jumps, and a brain still holding the sample of the cube lying in the box sends the arm there (before the wait, 5 to 10 percent of the cycles failed this way, with the cube untouched).
+- **Not measured on the real arm.** The grasp height, the closed-jaw reading with a real cube, the wall thickness of the printed cube and the heights above are simulation values (issue #67).
+- A cube pushed away instead of lifted is not recognised as left behind (it moved, so it does not sit where it was picked): the cycle then ends with `IDLE` and an empty box. Noticing it needs the load on the jaw, or a camera model of the carried cube.
+- Perception gives no yaw. A cube turned so that the jaw does not enter costs retries (about 5 s each) until the roll fits.
+- The hole is about 2 cm wide, so the pick needs a position within about 1.5 cm. Perception is usually within a few millimeters but was seen 3.3 cm off at the far right edge of the table (cube at y = -0.23 m). The test skips and counts such cubes instead of hiding them; improving perception there is separate work.
+- A cube the camera cannot see (hidden by the arm, outside the view) is never picked: `object_missing`.
+- Temperatures and the heat stop belong to the real arm; the simulation publishes none.

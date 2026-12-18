@@ -1,86 +1,50 @@
 # Lessons learned
 
-Problems met while building the pick and place stack, what caused them and the rule that follows. Newest first.
+What went wrong while building the pick and place, why, and the rule that follows. Grouped by topic, most important first in each group.
 
-## The TCP is at the fixed jaw, not between the pads
+## Understand the mechanism before tuning
 
-**Seen:** after the IK pointed the gripper down, the cube was still pushed during the descent.
+- **The hollow cube is the design, not an obstacle.** The cube is hollow so that the fixed jaw (where the TCP is) goes down through its openings, then the moving jaw closes on the outside and pinches the wall. I first read it as "the TCP must end up between two pads" and added a sideways offset of 2 cm: the fixed jaw then landed on top of the cube and pushed it, and a long chain of measurements (jaw angle, cube height, tilt) was spent explaining a symptom of a wrong idea. Rule: ask what the hardware was designed to do before measuring how it fails, and when a number looks impossible, question the model of the task first. The offset was removed and 10 of 10 cubes went in the box the same day.
+- **A check that rejects a bad grasp is doing its job.** The first suspicion was the jaw-angle range (0.05 to 0.85 rad), which rejected every grasp. Widening it would only have made the arm lift nothing. Measure first: here a held cube and an empty close differ by 0.0003 to 0.0008 rad because the fixed jaw is inside the cube, so the angle cannot tell them apart and the held test moved to perception after the lift (`VERIFY`).
+- **Never ship a threshold nobody measured.** Log the value a check compares, in simulation and on the real arm, before choosing the range.
 
-**Cause:** the TCP frame sits at the fixed jaw and the moving jaw opens about 5 cm to one side. Aiming the TCP at the cube put the fixed jaw on top of it.
+## Measure with a loop that is fast and close to the truth
 
-**Rule:** aim the point between the pads at the object. The offset is along the jaw opening, which depends on the pan and the wrist roll, so it is recomputed from the forward kinematics of the solution. Also: the arm pans the opposite way to the usual sign, so a second IK start built from `atan2(y, x)` must use `-atan2`; a wrong-sign start made every far target look unreachable.
+- **A ROS cycle takes 10 to 45 s; an in-process lab takes seconds.** Driving `SO101Sim` directly (IK, one `send_action` per tick, true cube position) showed in minutes that every wrist roll lifts the cube. Build that loop first.
+- **Print what you need to see a failure.** The functional test now prints the offset of the cube from the box, the distance it travelled, the state trail and the perception error of a failed run. With `moved 0.0 cm` on every failure the cause (the arm went to an empty place) was visible at once, where "cube in box False" showed nothing.
+- **Compare two setups that should be the same.** A hand-made trace picked 8 of 8 cubes while the test picked 1 of 8. The difference was the camera lag under software rendering, not the arm. Do not trust a test result until a trace of the same thing agrees.
+- A sweep on a cube from a script is only valid if every attempt starts from the same arm pose; one "failure" of a lab was just the arm starting from the previous attempt.
 
-## The jaw closes to its limit because the cube is not between the pads
+## Tests and CI must tell the truth
 
-**Seen:** in simulation the arm descends, closes the jaw on the cube, then `CHECK` fails, the gripper opens and the arm rises without the cube. It happens on almost every cycle.
+- **A red test must turn CI red.** The pick and place step failed with `0/3 runs succeeded` and CI stayed green because of `continue-on-error: true`. No `continue-on-error` on a test step, ever; a known failure stays red and links its issue. Setup that depends on the runner (the virtual camera) may skip with a notice, a test result may not.
+- **Check that CI actually runs your tests.** Perception (207 tests), the benchmark and `.claude/tests` were never in `pixi run test`. After adding a test, read the job log, not only the job colour. Two of them needed GL libraries that the `unit` job did not install.
+- **A fake must behave like the real class where it can fail.** The fake node accepted a second `declare_parameter` of the same name, the real node raises `ParameterAlreadyDeclaredException`; the unit tests passed and the `functional` job failed. The fake now raises too, and starting the real node is part of verifying a change on parameters.
+- **A test that waits for perception must wait for agreement, not for a stamp.** A detection stamped after the respawn can still show the old cube when the camera lags. The test now waits until perception is within 1.5 cm of the truth (hook `SO101_SIM_TRUTH`), respawns up to 3 times, and prints and counts the cubes it skipped, so a perception weakness stays visible.
+- **Judge what the behaviour promises.** Home is defined by the five arm joints; the recovery opens the gripper, so comparing the gripper joint failed every run.
 
-**Measured** (one cycle, `/joint_states` gripper angle at each `/pick_state`):
+## Kinematics and the arm
 
-| State | Gripper (rad) |
-| --- | --- |
-| APPROACH, DESCEND, CLOSE (start) | 1.745 (open) |
-| CHECK | -0.174 |
-| OPEN | -0.174, then 1.745 |
+- **A vertical gripper reaches less.** Heights chosen for a tilted gripper (approach 0.10 m, hover 0.20 m) were unreachable upright; every far target ended in `ik_unreachable`. Check the reach over the whole workspace (a grid of targets, tilt and error) before fixing heights: they are now 0.08, 0.10, 0.15 and 0.12 m.
+- **Do not trade the pose for the position silently.** The IK now minimises position error plus a small tilt, and `solve_target` refuses a tilt of 34 degrees or more with a message that names the target and the angle.
+- **One IK start is not enough.** Starting from the home pose ended in a local minimum for far targets. A second start towards the target (and the right sign of the pan: this arm pans the opposite way, `-atan2(y, x)`) fixed it. A wrong sign made every far target look unreachable.
+- **A node parameter overrides the class default.** `grasp_min_rad` was changed in `GripperController` and had no effect because `brain_node` declares its own default (0.05). Search for the parameter name, not only the class.
 
-The jaw reaches -0.1745 at `CHECK`. The grasp check accepts a gripper angle between 0.05 and 0.85 rad (a cube stops the jaw at a positive angle), so -0.174 reads as "closed on nothing" and the cycle retries.
+## Code and Python habits
 
-**Second measurement** (same cycle with the simulator truth hook, true cube height next to the gripper angle):
+- **Do not name an attribute after a private attribute of the base class.** `self._clients` on a `Node` collided with rclpy and gave `KeyError: 0`. Use a specific name.
+- **Test optional numbers with `is None`.** `min_successes or runs` turned 0 into "all must pass".
+- **Pure state machines with a fake node** made the cycle testable without ROS; the price is that every new state (`VERIFY`) needs the fake to simulate what happens in the world (the lifted cube leaves the table).
 
-| Attempt | Gripper at CHECK (rad) | Cube height before, after (cm) |
-| --- | --- | --- |
-| 1 | -0.125 | 2.5, 3.5 |
-| 2 | -0.172 | 2.6, 3.2 |
-| 3 | -0.1745 | 2.5, 2.5 |
+- **A test that teleports the cube must let every consumer catch up.** The harness saw the new cube on its own subscription and started the cycle, while the brain, busy on a loaded machine, still held the old sample (the cube lying in the box) and sent the arm to the box. Camera frames of each state of failed runs and the arm position from the joint states at `CHECK` showed it in minutes; guessing at the grasp had cost hours.
 
-**Cause:** the check is right and the threshold is not the problem. A cube between the pads would stop the jaw at several tenths of a radian, not at its mechanical limit. The jaw closes completely every time, so the cube is not between the pads. In attempt 1 something blocks the jaw 0.05 rad above its limit and the cube rises 1 cm: it is pinched by an edge or dragged, which looks like a hold from outside but is not a grasp. In attempt 3 the jaw closes on nothing and the cube does not move.
+## Working with the tools
 
-**Rule:** measure before blaming the check. A check that rejects a bad grasp is doing its job, and widening its range to stop the retries would accept a cube that is not held. The defect is the approach pose: position-only IK leaves the jaw sideways at the cube (issue #85).
-
-**Next:** fix the approach orientation in issue #85, then measure the gripper angle with a cube really held and set the range from that. Real cube values belong to issue #67.
-
-## A red test must turn CI red
-
-**Seen:** the pick and place step failed with `0/3 runs succeeded` and the CI was still green.
-
-**Cause:** the step had `continue-on-error: true`, added to keep the stack green while the pick did not work yet. Several test folders (perception, benchmark, `.claude/tests`) were also never run by `pixi run test`.
-
-**Rule:** no `continue-on-error` on a test step, ever. A known failure stays red and links its issue. After adding a test, check that CI actually runs it: read the job log, not only the job colour. Setup steps that depend on the runner (virtual camera) may skip with a notice, a test result may not.
-
-## Two nodes declared the same parameter
-
-**Seen:** the `functional` job failed with `ParameterAlreadyDeclaredException` on `move_timeout_s` while the unit tests passed.
-
-**Cause:** the fake node of the tests accepted a second declaration, the real node does not.
-
-**Rule:** a fake must behave like the real class on the contracts that can fail. The fake node now raises on a duplicate declaration, and starting the real node is part of verifying a change that touches parameters.
-
-## An attribute name collided with rclpy
-
-**Seen:** `KeyError: 0` inside the pick and place probe.
-
-**Cause:** the probe stored its service clients in `self._clients`, which `rclpy.node.Node` already uses.
-
-**Rule:** do not name an attribute on a `Node` subclass after a plausible private rclpy attribute (`_clients`, `_services`, `_timers`, `_publishers`). Use a specific name (`_triggers`).
-
-## Falsy zero in an optional argument
-
-**Seen:** `--min-successes 0` behaved like "all must succeed".
-
-**Cause:** `min_successes or runs` treats 0 as missing.
-
-**Rule:** test optional numbers with `is None`.
-
-## The success judge compared the wrong joints
-
-**Seen:** after a failed run the arm was reported not at home although it was.
-
-**Cause:** the recovery opens the gripper, and the judge compared every joint, gripper included, to the home pose.
-
-**Rule:** a judge compares only what the behaviour promises. The arm joints define home, the gripper does not.
-
-## Review and tooling
-
-- `pixi run` rewrites `pixi.lock`. Restore it (`git checkout pixi.lock`) before staging, or the review stamp refuses the tree.
-- A new worktree needs `pixi run build` before `pixi run test`, otherwise `so101_description` is not found.
-- Run a code review from the worktree of the branch, against the branch target, not from the main checkout against `main`.
-- A branch name must follow `<trigram>/#<issue>/<desc>`, so a rebase branch gets the issue number, not a `review/` name.
+- `pixi run` rewrites `pixi.lock`: restore it (`git checkout pixi.lock`) before staging or the review stamp refuses the tree.
+- A new worktree needs `pixi run build` before the tests (`so101_description` is not found otherwise).
+- Run a review from the worktree of the branch, against the branch, not from the main checkout against `main`.
+- Branch names follow `<trigram>/#<issue>/<desc>`, also for a rebase branch.
+- `pkill -f` with a pattern that appears in your own command line kills your shell; write the pattern as `[s]tack.py`.
+- Stacked pull requests: each one is based on the previous branch (`gh pr create --base`), CI is waited for on each, and a red base is said plainly instead of hidden.
+- Long runs go in the background with their output in a file; poll the file, not the clock.
+- When two people open a PR for the same issue, compare the code and the tests, keep the one that is wired in and better covered, port the other's missing test cases and credit them. For #65 the safety monitor of Panini2 (https://github.com/charlesmadjeri/RoboTop/pull/87) is a pure `safety_monitor.py` with five tests; the stack already had the same checks wired into the node with a torque retry, and its tests cover every case of the other, so the stack's version was kept and no code was merged.
