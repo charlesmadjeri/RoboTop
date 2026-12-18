@@ -54,5 +54,5 @@ def generate_launch_description():
                 camera_fourcc=LaunchConfiguration("camera_fourcc")),
         include("so101_description", "viz.launch.py"),
         include("so101_perception", "perception.launch.py", camera_pose_file=LaunchConfiguration("camera_pose_file")),
-        include("so101_brain", "brain.launch.py"),
+        include("so101_brain", "brain.launch.py", use_sim=LaunchConfiguration("use_sim")),
     ])

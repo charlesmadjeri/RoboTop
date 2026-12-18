@@ -8,6 +8,8 @@ from std_srvs.srv import Trigger
 from so101_brain.object_tracker import ObjectTracker
 from so101_brain.pick_machine import GoHome, Gripper, Move, Observation, PickConfig, PickMachine, State
 from so101_brain.place_machine import PlaceConfig, PlaceMachine, PlaceState
+from so101_brain.recovery import Recovery
+from so101_brain.safety_monitor import SafetyMonitor
 from so101_brain.yaw_schedule import wrist_roll_for_attempt
 
 CONTROL_PERIOD_S = 0.02
@@ -38,6 +40,9 @@ class PickCoordinator:
                 roll_for_attempt=lambda attempt: wrist_roll_for_attempt(attempt, yaw_step_deg, *roll_bounds),
             )
         )
+        self._recovery = Recovery(move_timeout_s)
+        self._recovered = False
+        self._stopped = ""
         self._place = PlaceMachine(
             PlaceConfig(
                 hover_height_m=node.declare_parameter("hover_height_m", 0.20).value,
@@ -52,6 +57,7 @@ class PickCoordinator:
         node.create_subscription(PoseStamped, "/drop_box_position", lambda msg: self._cb_position(msg, self._box_tracker), 1)
         node.create_service(Trigger, "/start_pick", self._cb_start)
         node.create_timer(CONTROL_PERIOD_S, self._tick)
+        self._safety = SafetyMonitor(node, self.emergency_stop)
         self._publish_state()
 
     def _now_s(self) -> float:
@@ -78,33 +84,70 @@ class PickCoordinator:
             held=self._node.is_object_held(),
         )
 
+    def emergency_stop(self, reason: str):
+        self._stopped = reason
+        for part in (self._machine, self._place, self._recovery):
+            part.reset()
+        self._publish_state()
+
     def _cb_start(self, request, response):
-        if self._running or not self._node.has_homing_pose:
+        if self._stopped or self._running or not self._node.has_homing_pose:
             response.success = False
-            response.message = "pick already running" if self._running else "homing pose not captured yet"
+            response.message = self._refusal()
             return response
+        self._recovered = False
         self._place.reset()
-        self._apply(self._machine.start(self._observe()))
+        obs = self._observe()
+        self._apply(self._machine.start(obs))
+        self._recover_if_failed(obs)
         self._publish_state()
         response.success = self._machine.running
         response.message = self._label()
         return response
 
+    def _refusal(self) -> str:
+        if self._stopped:
+            return f"emergency stop {self._stopped}, restart the node"
+        return "pick already running" if self._running else "homing pose not captured yet"
+
     @property
     def _running(self) -> bool:
-        return self._machine.running or self._place.running
+        return self._machine.running or self._place.running or self._recovery.running
 
     def _tick(self):
         if not self._running:
             return
         obs = self._observe()
-        if self._place.running:
+        if self._recovery.running:
+            self._recovery.step(obs.at_homing, obs.now_s)
+            self._log_recovery_end()
+        elif self._place.running:
             self._apply(self._place.step(obs), self._place)
         else:
             self._apply(self._machine.step(obs))
             if self._machine.state == State.LIFTED:
                 self._apply(self._place.start(obs, self._machine.roll), self._place)
+        self._recover_if_failed(obs)
         self._publish_state()
+
+    def _failure(self) -> str:
+        for failed in (self._place, self._machine):
+            if failed.state.value == "ERROR":
+                return failed.reason
+        return ""
+
+    def _recover_if_failed(self, obs: Observation):
+        reason = self._failure()
+        if not reason or self._recovered or reason == "homing_refused" or self._stopped:
+            return
+        self._recovered = True
+        self._node.get_logger().warn(f"Cycle failed ({reason}): opening the gripper and going back to homing")
+        self._apply(self._recovery.begin(reason, obs.now_s), self._recovery)
+
+    def _log_recovery_end(self):
+        if not self._recovery.running:
+            outcome = "timed out before reaching homing" if self._recovery.timed_out else "at homing"
+            self._node.get_logger().info(f"Recovery after {self._recovery.reason}: {outcome}")
 
     def _apply(self, actions, machine=None):
         machine = machine or self._machine
@@ -121,6 +164,8 @@ class PickCoordinator:
                 self._node.open_gripper() if action.open else self._node.close_gripper()
 
     def _label(self) -> str:
+        if self._stopped:
+            return f"EMERGENCY_STOP:{self._stopped}"
         if self._place.state == PlaceState.DONE:
             return State.IDLE.value
         active = self._place if self._place.state != PlaceState.IDLE else self._machine

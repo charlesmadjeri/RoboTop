@@ -71,3 +71,15 @@ After `LIFTED`, `place_machine.py` carries the cube over the center of `/drop_bo
 | --- | --- | --- |
 | `hover_height_m` | 0.20 | TCP height over the box: walls 5 cm, cube 5 cm, margin |
 | `drop_descent_m` | 0.05 | Descent over the box before the release |
+
+## Errors and emergency stop
+
+Every `ERROR:<reason>` of the pick or the place sends the arm back to the homing pose with the gripper open. The reason is logged and stays on `/pick_state` (`ERROR:<reason>`). `/start_pick` is refused until the arm is at homing (or `move_timeout_s` passed), so a new cycle never starts while the arm is still returning. A refused homing (`homing_refused`) is not retried.
+
+`safety_monitor.py` watches `/motor_temperature` (published by the driver, see [DRIVER.md](DRIVER.md)) all the time, also while idle. A motor above `max_motor_temp_c` calls `/set_torque` with `false` (repeated every second until the driver confirms), cancels the cycle without moving to homing, and publishes `EMERGENCY_STOP:hot_motor:<joint>:<celsius>`. After it `/start_pick` is refused: restart the node.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `max_motor_temp_c` | 60.0 | Limit, strictly above it stops the arm |
+| `require_temperature` | false (launch: true with `use_sim:=false`) | The real arm must publish temperatures |
+| `temperature_timeout_s` | 5.0 | Silence of the temperature topic before `EMERGENCY_STOP:temperature_silent`, only when required. In simulation the driver publishes nothing and this is accepted |
