@@ -2,7 +2,7 @@ import re
 
 REPORT_MARKER = "<!-- robotop-ci-report -->"
 ICONS = {"passed": "✅", "failed": "❌", "cancelled": "⚪", "skipped": "⏭️", "running": "⏳"}
-GROUPS = {"sim-rviz": "Simulation, RViz", "sim-camera": "Simulation, camera"}
+GROUPS = {"sim-rviz": "Simulation, RViz", "sim-camera": "Simulation, camera", "sim-pick": "Simulation, pick and place"}
 SCREENSHOT = re.compile(rf"^({'|'.join(GROUPS)})-[a-z0-9-]+\.png$")
 IMAGE_WIDTH = 360
 PER_ROW = 2

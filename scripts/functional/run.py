@@ -5,6 +5,7 @@ import os
 import random
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import backends
@@ -92,6 +93,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="artifacts")
     parser.add_argument("--target", type=float, default=0.5, help="shoulder_pan target in radians")
+    parser.add_argument("--scenario", choices=("screenshot", "pick-and-place"), default="screenshot")
+    parser.add_argument("--runs", type=int, default=10, help="pick-and-place: cubes to pick")
+    parser.add_argument("--min-successes", type=int, help="pick-and-place: runs that must succeed, default all")
     parser.add_argument("--backend", choices=("sim", "fake-real"), default="sim")
     parser.add_argument("--camera-index", type=int, default=-1, help="fake-real: USB camera index, -1 for none")
     args = parser.parse_args()
@@ -109,6 +113,9 @@ def main():
         "ROS_DOMAIN_ID": str(random.randint(1, 100)),
     }
     env.setdefault("MUJOCO_GL", "egl")
+    if args.scenario == "pick-and-place":
+        env["SO101_SIM_TRUTH"] = "1"
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT / "scripts" / "functional" / "sim_truth"), env.get("PYTHONPATH")]))
     started = []
 
     def alive():
@@ -122,7 +129,14 @@ def main():
             launch_arguments = backends.fake_real(out, env, args.camera_index)
         os.environ.update(env)
         started.append(start_stack(out, env, launch_arguments))
-        if args.backend == "sim":
+        if args.scenario == "pick-and-place":
+            import pick_place
+            import shots
+
+            started.append(start_rviz(out, env))
+            pick_shots = shots.Shots(shown, out)
+            pick_place.scenario(args.runs, args.runs if args.min_successes is None else args.min_successes, pick_shots, alive)
+        elif args.backend == "sim":
             started.append(start_rviz(out, env))
             scenario(out, shown, alive, args.target)
         else:
@@ -131,7 +145,8 @@ def main():
 
             hardware.scenario(fake_arm, out / "fake_bus.log", alive, args.camera_index >= 0)
     except Exception as error:
-        print(f"FAIL: {error}")
+        print(f"FAIL: {error!r}")
+        traceback.print_exc()
         try:
             screens.grab(shown, out / "rviz_failure.png")
         except Exception:

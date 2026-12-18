@@ -13,8 +13,11 @@ jobs:
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      MUJOCO_GL: egl
     steps:
       - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri libglx-mesa0
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: v0.78.0
@@ -45,7 +48,7 @@ jobs:
           pixi-version: v0.78.0
           frozen: true
           cache: true
-      - run: mkdir -p artifacts/fake-real
+      - run: mkdir -p artifacts/fake-real artifacts/pick-and-place
       - id: camera
         continue-on-error: true
         run: |
@@ -63,6 +66,9 @@ jobs:
         run: pixi run functional-test 2>&1 | tee artifacts/summary.txt
       - if: "!cancelled()"
         shell: bash
+        run: pixi run functional-test --scenario pick-and-place --runs 3 --out artifacts/pick-and-place 2>&1 | tee artifacts/pick-and-place.txt
+      - if: "!cancelled()"
+        shell: bash
         run: pixi run functional-test --backend fake-real --out artifacts/fake-real --camera-index "${{ steps.camera.outputs.index || '-1' }}" 2>&1 | tee artifacts/fake-real/summary.txt
       - if: always()
         run: |
@@ -70,6 +76,10 @@ jobs:
             echo "### Functional test (simulation)"
             echo '```'
             tail -n 5 artifacts/summary.txt
+            echo '```'
+            echo "### Functional test (pick and place in simulation)"
+            echo '```'
+            tail -n 5 artifacts/pick-and-place.txt
             echo '```'
             echo "### Functional test (real backend on a fake bus)"
             echo '```'
@@ -88,6 +98,10 @@ jobs:
           for name in rviz-before rviz-after rviz-failure camera-before camera-after; do
             source="artifacts/${name/-/_}.png"
             if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-$name.png"; fi
+          done
+          for name in rviz_pick_approach rviz_pick_descend rviz_pick_end camera_pick_end; do
+            source="artifacts/pick-and-place/$name.png"
+            if [ -f "$source" ]; then cp "$source" "$RUNNER_TEMP/screenshots/sim-pick-${name/_pick_/-}.png"; fi
           done
       - if: always()
         uses: actions/upload-artifact@v7
@@ -117,6 +131,30 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/screenshots/sim-camera-after.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-rviz-approach.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-rviz-descend.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-rviz-end.png
+          archive: false
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/screenshots/sim-pick-camera-end.png
           archive: false
           if-no-files-found: ignore
 
