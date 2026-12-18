@@ -19,6 +19,7 @@ setup(
     entry_points={
         "console_scripts": [
             "brain = so101_brain.brain_node:main",
+            "rviz_buttons = so101_brain.rviz_buttons:main",
         ],
     },
 )

@@ -169,6 +169,14 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /perception/object_marker
       Value: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Enabled: true
+      Name: Buttons
+      Show Axes: false
+      Show Descriptions: false
+      Show Visual Aids: false
+      Update Topic: /rviz_buttons/update
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48

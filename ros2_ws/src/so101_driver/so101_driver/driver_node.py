@@ -19,13 +19,14 @@ import rclpy.node
 from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
 from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import JointState
-from std_srvs.srv import SetBool
+from std_srvs.srv import SetBool, Trigger
 from so101_sim import SO101Sim
 from tf2_ros import StaticTransformBroadcaster
 
 from so101_driver.camera_info import build_camera_info, pinhole_intrinsics
 from so101_driver.frame_publisher import FramePublisher
 from so101_driver.joint_codec import JOINT_NAMES, command_to_action, observation_to_positions
+from so101_driver.scene_reset import handle_reset_scene
 from so101_driver.sim_camera_pose import camera_transform
 from so101_driver.temperature import TemperaturePublisher
 from so101_driver.torque import set_torque
@@ -75,6 +76,7 @@ class DriverNode(rclpy.node.Node):
 
         if self._use_sim:
             self._start_sim_camera()
+            self.create_service(Trigger, "/reset_scene", lambda request, response: handle_reset_scene(self._robot, request, response))
         else:
             self._start_usb_camera()
 
