@@ -6,8 +6,8 @@ One cycle: the camera finds the cube and the drop box, the arm picks the cube wi
 
 ```bash
 pixi run launch                                    # driver, description, perception and brain
-pixi run ros2 service call /start_pick std_srvs/srv/Trigger   # or click "Pick and place" in RViz
-pixi run ros2 service call /reset_scene std_srvs/srv/Trigger   # or click "Reset": new random cube, simulation only
+pixi run ros2 service call /start_pick std_srvs/srv/Trigger   # or the "Pick and place" button of the RViz Controls panel
+pixi run ros2 service call /reset_scene std_srvs/srv/Trigger   # or the "Reset" button: new random cube, simulation only
 pixi run ros2 topic echo /pick_state
 pixi run functional-test --scenario pick-and-place --runs 10   # simulation test, see below
 ```

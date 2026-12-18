@@ -17,5 +17,4 @@ def generate_launch_description():
             output="screen",
             parameters=[{"require_temperature": on_real_arm}],
         ),
-        Node(package="so101_brain", executable="rviz_buttons", name="rviz_buttons", output="screen"),
     ])
