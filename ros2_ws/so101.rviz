@@ -138,6 +138,25 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /drop_box_position
       Value: true
+    - Alpha: 1
+      Axes Length: 0.05
+      Axes Radius: 0.005
+      Class: rviz_default_plugins/Pose
+      Color: 120; 255; 120
+      Enabled: true
+      Head Length: 0.03
+      Head Radius: 0.02
+      Name: End effector pose
+      Shaft Length: 0.06
+      Shaft Radius: 0.008
+      Shape: Axes
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /end_effector_pose
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
