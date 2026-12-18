@@ -13,6 +13,7 @@ Read in this order to learn how the pick and place works.
 | [perception-projection.md](perception-projection.md) | From a pixel to a position on the table |
 | [perception-tags.md](perception-tags.md) | Camera pose from the ArUco tag |
 | [camera-calibration.md](camera-calibration.md) | Calibrating the camera pose of the real arm |
+| [real-arm-checklist.md](real-arm-checklist.md) | The first pick on the real arm, and the values to log |
 | [lessons-learned.md](lessons-learned.md) | What went wrong while building it, and the rule that follows |
 
 Setup, commands and troubleshooting are in the [README](../README.md). Pull request and board rules are in [CONTRIBUTING.md](../CONTRIBUTING.md).
