@@ -33,6 +33,16 @@ The cup rows were scored before the above-handle condition was added. A cup ball
 - The spike never catches. The ball must enter a hole with a mouth radius of about 6 mm at scale 1.0. Drops 4 mm or more off the axis miss the spike.
 - Larger scale helps the target but a heavier ball is thrown less high (2 to 3 launches in 150 clear the rim at 1.5 and 2.0 with a 10 cm string).
 
+## Why the spike misses
+
+Measured on 14 random launches (scale 1.0, 10 cm string, spike) at the moment the ball comes down to the spike tip height:
+
+- Lateral offset from the spike axis: 21 to 84 mm. The hole mouth needs under about 6 mm.
+- Tilt of the hole axis from vertical: 10 to 60 degrees.
+- 16 of 30 launches never bring the ball back down to the tip.
+
+So the controller does not get the spike under the ball, and the ball arrives tilted. The next controller has to target both numbers: predict where the ball crosses the tip height and be there early, and use the taut string to bring the hole axis vertical before the insertion.
+
 ## Mistakes found while measuring
 
 - The spike variant was first run without the hole because an edit did not apply. The build info now reports `hole`.
