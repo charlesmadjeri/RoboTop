@@ -1,7 +1,7 @@
 # Tek5: SO-ARM101 pick & place
 
 Simulation, IK, perception and pick & place on the SO-ARM101 arm, with ROS 2 Jazzy and MuJoCo.
-Project spec: [`docs/SUJET.md`](docs/SUJET.md).
+Project spec: [`docs/SUJET.md`](docs/SUJET.md). All the docs: [`docs/README.md`](docs/README.md).
 
 ## Prerequisites
 
@@ -92,8 +92,10 @@ pixi run ros2 topic pub --once /go_to_target geometry_msgs/msg/PoseStamped "{hea
 | `pixi run ros2 run so101_perception grab_frame` | Save a camera frame of the running stack to `frame.png` |
 | `pixi run ros2 run so101_perception calibrate_from_arm` | Calibrate the camera by moving the arm ([docs/camera-calibration.md](docs/camera-calibration.md)) |
 | `pixi run doctor` | Check the setup, with the fix for each problem |
-| `pixi run test` | Unit tests (driver, real backend on a fake bus, brain, keyboard input, functional test helpers) |
+| `pixi run test` | Unit tests of the driver (real backend on a fake bus), brain, perception and its benchmark, keyboard input, functional test helpers, PR report, profiles and `.claude/tests` |
 | `pixi run functional-test` | Start the simulated stack and RViz headless, move the arm, save screenshots in `artifacts/` |
+| `pixi run functional-test --scenario pick-and-place --runs <n>` | Respawn the cube at random, run a full pick and place and judge the result ([docs/pick-and-place.md](docs/pick-and-place.md#simulation-test)) |
+| `pixi run functional-test --backend fake-real` | Same checks on the real backend with a fake servo bus |
 | `pixi run clean` | Delete `ros2_ws/build install log` |
 | `pixi add <pkg>`, `pixi add --pypi <pkg>` | Add a dependency, commit `pixi.toml` and `pixi.lock` |
 
@@ -101,7 +103,7 @@ pixi run ros2 topic pub --once /go_to_target geometry_msgs/msg/PoseStamped "{hea
 
 ## RViz
 
-`pixi run rviz2` shows a grid, the robot model (`/robot_description`), the simulation camera (`/external_cam/image_raw`) and the estimated end-effector pose (`/end_effector_pose`, green axes). The "Controls" panel has two buttons: "Reset" respawns the cube at random (`/reset_scene`, simulation only) and "Pick and place" calls `/start_pick`. The model is preloaded in `ros2_ws/so101.rviz`, there is nothing to add by hand.
+`pixi run rviz2` shows a grid, the robot model (`/robot_description`), the simulation camera (`/external_cam/image_raw`), the perception overlay (`/perception/annotated_image`), the poses of the cube and the drop box, and the estimated end-effector pose (`/end_effector_pose`, green axes). The "Controls" panel has two buttons: "Reset" respawns the cube at random (`/reset_scene`, simulation only) and "Pick and place" calls `/start_pick`. The model is preloaded in `ros2_ws/so101.rviz`, there is nothing to add by hand.
 
 The arm stays "in pieces" until `driver_node` publishes `/joint_states` (see [docs/DRIVER.md](docs/DRIVER.md)).
 
@@ -130,7 +132,7 @@ pixi run launch --backend real --port <port> --profile camx
 
 The arm is free by hand and ignores commands by default. Add `--torque` when the arm has to move, for example for `calibrate_from_arm`: it holds the present position, then follows `/joint_command`. Keep the power switch in reach.
 
-Copy it to `profiles/<name>.json` for another camera. `profiles/camx.json` loads `camera_pose.json` from the repo root (a relative `camera_pose_file` resolves from there, the file is gitignored): calibrate first, or the stack stops with a missing pose file. A new camera without a calibration leaves `camera_pose_file` out.
+Copy it to `profiles/<name>.json` for another camera. `profiles/camx.json` loads `camera_pose.json` from the repo root (a relative `camera_pose_file` resolves from there, the file is gitignored): calibrate first, or the stack stops with a missing pose file. A new camera without a calibration leaves `camera_pose_file` out, but then the camera pose comes from the ArUco tag, never tried on a real camera: until it is, calibrate or no cube position is published ([docs/perception-node.md](docs/perception-node.md)).
 
 - **Linux**: `sudo usermod -aG dialout $USER`, then log out and back in. Use the port's stable name from `ls -l /dev/serial/by-id/`: `/dev/ttyACM0` can change when you plug the arms in another order. Another way to find the port, watch it appear when you plug the USB cable:
   `sudo udevadm monitor --subsystem-match=tty --property | grep --line-buffered -E "(DEVNAME=|ACTION=)"`
@@ -140,7 +142,7 @@ Copy it to `profiles/<name>.json` for another camera. `profiles/camx.json` loads
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `dev`. The `unit` job installs the pixi environment as locked in `pixi.lock`, runs `pixi run build`, then `pixi run test`. Run the same two commands locally before you push.
 
-The `functional` job runs `pixi run functional-test` under Xvfb with software rendering (`MUJOCO_GL=egl`). It checks `/joint_states` and `/external_cam/image_raw`, takes a screenshot of RViz and a sim camera frame, commands `shoulder_pan` to 0.5 rad, takes a second pair, and fails when the joint did not move or an image did not change. The screenshots, frames and logs are the `functional-test` artifact of the run. Locally it needs `Xvfb` and ImageMagick (`import`); `--target <rad>` changes the move.
+The `functional` job runs `pixi run functional-test` under Xvfb with software rendering (`MUJOCO_GL=egl`). It checks `/joint_states` and `/external_cam/image_raw`, takes a screenshot of RViz and a sim camera frame, commands `shoulder_pan` to 0.5 rad, takes a second pair, and fails when the joint did not move or an image did not change. The screenshots, frames and logs are the `functional-test` artifact of the run. Locally it needs `Xvfb` and ImageMagick (`import`); `--target <rad>` changes the move. The job also runs `functional-test --scenario pick-and-place --runs 3` and fails if one of the 3 cubes is not in the box.
 
 Each pull request from this repository also gets a `CI report` comment: the `PR report` job (`scripts/pr_report`) lists the jobs of the CI run and embeds the RViz and simulated camera screenshots of the functional job (`sim-rviz-before`, `sim-rviz-after`, `sim-camera-before`, `sim-camera-after`, and `sim-rviz-failure` when the run fails). The images are assets of the `ci-screenshots` pre-release, kept 30 days, and each push replaces the previous report comment. Forks get no report.
 

@@ -28,6 +28,14 @@ pixi run functional-test --scenario pick-and-place --runs 10   # simulation test
  SafetyMonitor: /motor_temperature above 60 C ──> /set_torque false and EMERGENCY_STOP, independent of the cycle
 ```
 
+| Node | Publishes | Subscribes, serves |
+| --- | --- | --- |
+| `driver_node` | `/joint_states`, `/motor_temperature` (real arm), `/external_cam/image_raw`, `/external_cam/camera_info`, `/tf_static` (sim) | `/joint_command`, `/set_torque`, `/reset_scene` (sim) |
+| `perception_node` | `/object_position`, `/drop_box_position`, `/perception/annotated_image`, `/perception/object_marker` | `/external_cam/image_raw`, `/external_cam/camera_info` |
+| `brain_node` | `/joint_command`, `/pick_state`, `/end_effector_pose` | `/joint_states`, `/object_position`, `/drop_box_position`, `/motor_temperature`, `/go_to_target`, `/instruction_vector`, `/start_pick`, calls `/set_torque` |
+
+Frames: `world` is the same as `base_link` (the arm base, z up, in meters), `external_cam_optical_frame` is the camera, `gripper_frame_link` is the TCP, on the fixed jaw. Every position of this chain is in `world`. Details: [DRIVER.md](DRIVER.md), [perception-node.md](perception-node.md), [BRAIN.md](BRAIN.md).
+
 | Module (`so101_brain/`) | Responsibility |
 | --- | --- |
 | `pick_machine.py`, `place_machine.py` | Pure state machines: an `Observation` in, a list of `Move`, `Gripper`, `GoHome` out. No ROS, tested without a node |
@@ -57,7 +65,7 @@ Perception gives the position of the center (`cube_height` 0.025 m) and no orien
 
 - A bounded least squares on the position error plus `TILT_WEIGHT_M_PER_RAD` (0.02 m per rad) times the tilt. Where the arm cannot reach a target upright it tilts a little instead of failing. `solve_target` refuses a tilt of 0.6 rad (34 degrees) or more and a position error of 1 cm or more.
 - Two starts, the seed (the current joints) and a guess towards the target (`pan = -atan2(y, x)`: this arm pans the opposite way to the usual sign); the cheaper solution wins. One start from the home pose often ends in a local minimum for far targets.
-- A vertical gripper reaches less far and less high than a tilted one, so the heights are low: approach 0.08 m, lift 0.10 m, retreat 0.15 m, over the box 0.12 m (0.20 m is out of reach near the box).
+- A vertical gripper reaches less far and less high than a tilted one, so the heights are low (values in the [BRAIN.md](BRAIN.md#pick-cycle) tables, 0.20 m over the box is out of reach).
 - Only the moves that carry a wrist roll (pick and place) are upright. Teleop and `go_to_target` keep the position-only IK (`ArmKinematics.solve`).
 
 ## The cycle
@@ -66,9 +74,9 @@ The tables are in [BRAIN.md](BRAIN.md#pick-cycle). In short: `APPROACH` above th
 
 **What tells that the cube is held.** Not the jaw angle: with the fixed jaw inside the cube a closed jaw reads 0.0003 to 0.0008 rad from an empty one (about -0.174 rad, the mechanical limit), so `CHECK` only rejects a jaw that stays far open. Perception decides, twice. `VERIFY` right after the lift: a fresh `/object_position` still within 2 cm of where the cube was picked means it stayed on the table (a miss). Right over the cube the arm often hides it, so the answer may be silence, which counts as lifted. `VERIFY_CARRY` at the box: the arm is far from the pick place and the camera sees it, so a cube still seen there was left behind, and the pick starts again from the box. On a miss: `OPEN`, `RISE`, `WAIT_FRESH` for a new detection, `APPROACH` with the next roll, up to `max_attempts` for the two causes together.
 
-**Place** ([BRAIN.md](BRAIN.md#place)): `TRANSPORT` at 12 cm over the center of the box, `VERIFY_CARRY`, `DESCEND_BOX` by 5 cm, `RELEASE` (the only place where the gripper opens), `ASCEND`, `HOMING`. `/pick_state` ends with `IDLE`.
+**Place** ([BRAIN.md](BRAIN.md#place)): `TRANSPORT` over the center of the box, `VERIFY_CARRY`, `DESCEND_BOX` by 5 cm, `RELEASE` (the only place where the gripper opens), `ASCEND`, `HOMING`. `/pick_state` ends with `IDLE`.
 
-**Errors.** Every `ERROR:<reason>` (`object_missing`, `object_stale`, `ik_unreachable`, `move_timeout`, `object_not_refreshed`, `grasp_retries_exhausted`, `box_missing`, `box_stale`, `homing_refused`) opens the gripper and returns to the homing pose; `/start_pick` is refused until the arm is home. `EMERGENCY_STOP:<reason>` (a motor above 60 degrees, a silent temperature topic on the real arm) cuts the torque and is final until the node restarts ([BRAIN.md](BRAIN.md#errors-and-emergency-stop)).
+**Errors.** Every `ERROR:<reason>` opens the gripper and returns to the homing pose; `/start_pick` is refused until the arm is home. `EMERGENCY_STOP:<reason>` (a motor above 60 degrees, a silent temperature topic on the real arm) cuts the torque and is final until the node restarts (reasons, causes and what to check: [BRAIN.md](BRAIN.md#errors-and-emergency-stop)).
 
 ## Simulation test
 
