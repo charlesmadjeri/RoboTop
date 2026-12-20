@@ -7,7 +7,7 @@ import numpy as np
 
 ASSETS = Path(__file__).resolve().parents[1] / "so101_sim" / "assets" / "so101" / "so101_new_calib.xml"
 VARIANTS = {
-    "finger_kendama": dict(cup_r=0.016, depth=0.02, ball_r=0.012, ball_mass=0.005, string=0.15),
+    "finger_kendama": dict(cup_r=0.026, depth=0.025, ball_r=0.012, ball_mass=0.005, string=0.15),
     "cup_and_ball_3183": dict(cup_r=0.0, depth=0.0, ball_r=0.02, ball_mass=0.02, string=0.20, spike=0.05),
 }
 UP = np.array([0.0, 0.0, 1.0])
@@ -47,7 +47,7 @@ def build(p):
     gripper.add_site(name="anchor", pos=local(tip), size=[0.003, 0, 0])
     ball = spec.worldbody.add_body(name="ball", pos=list(tip - UP * p["string"]))
     ball.add_freejoint()
-    ball.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[p["ball_r"], 0, 0], mass=p["ball_mass"])
+    ball.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[p["ball_r"], 0, 0], mass=p["ball_mass"], solref=[0.02, 1])
     ball.add_site(name="ball_site", size=[0.003, 0, 0])
     tendon = spec.add_tendon(name="string", limited=True, range=[0, p["string"]], width=0.002)
     tendon.solref_limit = [0.002, 1]
