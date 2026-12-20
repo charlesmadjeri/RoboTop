@@ -35,4 +35,4 @@ Not proven. With a lever of 0.10 m the needed torque is near the stall limit of 
 ## Needs input
 
 - Measure the crown cap removal force on a real bottle.
-- Check which STS3215 voltage version your arm uses.
+- The arm is 12 V (confirmed), so the 12 V stall of 2.94 N.m applies.
