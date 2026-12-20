@@ -39,9 +39,11 @@ def episode(variant, scale, mass, control=False):
             pos, vel = data.xpos[ball], data.qvel[dof : dof + 3]
             target = start.copy()
             target[:2] = start[:2] + np.clip(pos[:2] - start[:2] + vel[:2] * LEAD, -0.06, 0.06)
-            if pos[2] - data.site_xpos[site][2] < top + 3 * radius:
-                target[2] = data.site_xpos[site][2] + vel[2] * 0.03
-            ik_step(model, data, site, target, rot_ref, jacp, jacr, qdes, shadow)
+            gap = pos[2] - data.site_xpos[site][2] - (top + 0.3 * radius)
+            if vel[2] < 0 and gap < 3 * radius:
+                target[2] = data.site_xpos[site][2] + vel[2] * np.clip(1 - gap / (3 * radius), 0, 1) * 0.01
+            if not touching(model, data, ball, gripper):
+                ik_step(model, data, site, target, rot_ref, jacp, jacr, qdes, shadow)
         mujoco.mj_step(model, data)
         if k > steps - 1000:
             axis_off = np.linalg.norm(data.xpos[ball][:2] - data.site_xpos[site][:2])
@@ -54,9 +56,13 @@ def main():
     scales = {"finger_kendama": (1.0, 1.5, 2.0), "bowl_3183": (0.5, 0.75, 1.0), "spike_3183": (0.5, 0.75, 1.0)}
     masses = {"finger_kendama": (0.005, 0.015, 0.04), "bowl_3183": (0.02, 0.05, 0.1), "spike_3183": (0.02, 0.05, 0.1)}
     for name in VARIANTS:
+        if name != "finger_kendama":
+            continue
         print(f"control {name} {episode(name, 1.0, masses[name][0], control=True)}", flush=True)
     print("variant scale ball_mass_g catches")
     for name in VARIANTS:
+        if name != "finger_kendama":
+            continue
         for scale in scales[name]:
             for mass in masses[name]:
                 wins = sum(episode(name, scale, mass)[0] > 0.9 for _ in range(trials))

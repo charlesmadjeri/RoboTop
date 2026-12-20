@@ -11,6 +11,8 @@ FLIP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 LIFT = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)
 ENVELOPE_BIN_MM, SIMPLIFY_MM, CAPSULE_MM, SECTORS = 0.5, 0.4, 1.0, 24
 BALL_DAMPING = 0.0
+STATIC_HANDLE = False
+WITH_STRING = True
 VARIANTS = {
     "finger_kendama": dict(folder="finger_kendama", handle_m=np.eye(3), origin=(0, 0, 0), ball_axis=2, spike_from=None),
     "bowl_3183": dict(folder="cup_and_ball_3183", handle_m=FLIP, origin=(28.45, 60, 28.45), ball_axis=1, spike_from=None),
@@ -59,12 +61,13 @@ def envelope(tris, matrix, origin, spike_from):
     np.maximum.at(top, idx, pts[:, 2])
     keep = np.isfinite(top)
     line = np.stack([(np.arange(len(top)) + 0.5)[keep] * ENVELOPE_BIN_MM, top[keep]], 1)
-    return simplify(line, SIMPLIFY_MM), (np.max((tris - origin) @ matrix.T, axis=(0, 1)))[2]
+    line = simplify(line, SIMPLIFY_MM)
+    return line, line[line[:, 0] > 8, 1].max()
 
 
 def add_handle(spec, scale, cfg, tris, body_rot, to_local):
     line, top = envelope(tris, cfg["handle_m"], np.array(cfg["origin"], float), cfg["spike_from"])
-    body, count = spec.body("gripper"), 0
+    body, count = (spec.worldbody if STATIC_HANDLE else spec.body("gripper")), 0
     for (r1, z1), (r2, z2) in zip(line[:-1], line[1:]):
         for th in np.arange(SECTORS) * 2 * np.pi / SECTORS:
             c, sn = np.cos(th), np.sin(th)
@@ -81,20 +84,24 @@ def build(variant, scale, ball_mass, string=0.25, lift=0.04):
     folder = MESHES / cfg["folder"]
     spec = mujoco.MjSpec.from_file(str(ASSETS))
     spec.option.timestep = 0.001
-    for geom in spec.body("moving_jaw_so101_v1").geoms:
-        geom.contype, geom.conaffinity = 0, 0
+    for name in ("gripper", "moving_jaw_so101_v1"):
+        for geom in spec.body(name).geoms:
+            geom.contype, geom.conaffinity = 0, 0
     body_pos, body_rot, tip = home_frame()
     to_local = lambda world: (np.asarray(world) + tip + UP * lift - body_pos) @ body_rot
-    height, count = add_handle(spec, scale, cfg, load_stl(folder / "handle.stl"), body_rot, to_local)
+    height, count = add_handle(spec, scale, cfg, load_stl(folder / "handle.stl"), body_rot, (lambda w: np.asarray(w) + tip + UP * lift) if STATIC_HANDLE else to_local)
     spec.body("gripper").add_site(name="anchor", pos=to_local([0, 0, 0]), size=[0.003, 0, 0])
     box = load_stl(folder / "ball.stl").reshape(-1, 3)
     radius = (box.max(0) - box.min(0)).max() / 2 * scale * 1e-3
     ball = spec.worldbody.add_body(name="ball", pos=list(tip + UP * lift - UP * string))
     ball.add_freejoint()
     ball.mass, ball.inertia, ball.explicitinertial = ball_mass, [0.4 * ball_mass * radius**2] * 3, 1
+    ball.ipos, ball.iquat = [0, 0, 0], [1, 0, 0, 0]
     ball.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[radius, 0, 0], mass=0, solref=[0.02, 1], condim=6, friction=[1, 0.005, 0.0001])
     ball.joints[0].damping = [BALL_DAMPING, 0, 0]
     ball.add_site(name="ball_site", size=[0.003, 0, 0])
+    if not WITH_STRING:
+        return spec.compile(), dict(height=height, radius=radius, string=string, variant=variant, cells=count)
     tendon = spec.add_tendon(name="string", limited=True, range=[0, string], width=0.002)
     tendon.solref_limit = [0.002, 1]
     tendon.wrap_site("anchor")
