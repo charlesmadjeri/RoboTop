@@ -40,3 +40,5 @@ artifacts/
 
 # Camera calibration of the real arm
 camera_pose.json
+sim/so101_sim/assets/bilboquet/**/*.stl
+sim/so101_sim/assets/bilboquet/**/*.STL
